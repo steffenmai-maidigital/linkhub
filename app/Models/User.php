@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SortsByName;
 use App\Models\Concerns\TwoFactor;
 use App\Support\Directory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -19,7 +20,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
  */
 class User extends Authenticatable
 {
-    use TwoFactor;
+    use SortsByName, TwoFactor;
 
     public const LOCAL = 'local';
     public const DIRECTORY = 'ldap';
@@ -102,6 +103,30 @@ class User extends Authenticatable
     public function setInitialPassword(#[\SensitiveParameter] string $password): static
     {
         return $this->forceFill(['password' => $password, 'must_change_password' => true]);
+    }
+
+    /**
+     * Schlüssel der Anmeldebremse je Benutzername; jede Schreibweise desselben
+     * Kontos ergibt denselben Wert (Directory::signInKey)
+     *
+     * Key of the sign-in throttle per user name; every spelling of the same
+     * account gives the same value (Directory::signInKey)
+     */
+    public static function signInThrottle(string $username): string
+    {
+        return 'sign-in:' . Directory::signInKey($username);
+    }
+
+    /**
+     * Fingerabdruck des Passwort-Hashes: Ändert sich das Passwort zwischen
+     * Passwort- und Code-Abfrage, passt er nicht mehr
+     *
+     * Fingerprint of the password hash: if the password changes between the
+     * password and the code prompt, it no longer matches
+     */
+    public function passwordFingerprint(): string
+    {
+        return hash_hmac('sha256', 'password|' . $this->getAuthPassword(), (string) config('app.key'));
     }
 
     /** Zufälliges Startpasswort für eigene Konten / Random initial password for own accounts */

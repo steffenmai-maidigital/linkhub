@@ -6,21 +6,31 @@
 LinkHub ist die Startseite für alle Web-Applikationen des Unternehmens.
 Das Portal öffnet sich im Browser, eine Anmeldung ist **nicht** nötig.
 
-- **Filtern**: Die Leiste oben zeigt die Bereiche (z. B. Produktion);
+- **Suchen**: Am Rechner steht der Cursor schon im Suchfeld. Tippen Sie
+  den Namen oder die Aufgabe, zum Beispiel „Urlaub“; die Suche schaut in
+  Name, Beschreibung und Kategorie. Der beste Treffer ist markiert, die
+  Eingabetaste öffnet ihn. Escape leert das Feld.
+- **Öffnen**: Ein Klick auf die Kachel startet die Applikation in einem
+  neuen Tab. Das Buch-Symbol rechts auf der Kachel führt zur Anleitung,
+  falls eine hinterlegt ist. Kürzel und Farbe einer Kachel bleiben gleich,
+  daran findet man sie wieder.
+- **Filtern**: Unter der Suche stehen die Bereiche (z. B. Produktion);
   nach der Wahl eines Bereichs erscheinen darunter seine Abteilungen.
   „Alle“ zeigt den kompletten Katalog.
-- **Suchen**: Das Suchfeld filtert sofort nach Name, Beschreibung und
-  Kategorie.
-- **Öffnen**: Jede Kachel zeigt Monogramm, Name, Kategorie und eine kurze
-  Beschreibung. „Öffnen“ startet die Applikation in einem neuen Tab;
-  „Anleitung“ führt zur Anleitung der Applikation, falls hinterlegt.
-- **Hell/Dunkel**: Der Umschalter ◐ oben rechts wechselt das Farbschema.
+- **Lesezeichen**: Jeder Filter hat eine eigene Adresse und lässt sich als
+  Lesezeichen oder Startseite speichern. Wird ein Bereich umbenannt oder
+  gelöscht, sagt das Portal das und zeigt alle Applikationen; dann das
+  Lesezeichen neu speichern.
+- **Aushang**: Drucken Sie das Portal, steht zu jeder Applikation die
+  Adresse dabei, zum Beispiel für das Schwarze Brett.
+- **Hell/Dunkel**: Der halbe Kreis oben rechts wechselt das Farbschema.
   Der Browser merkt sich die Wahl; ohne Wahl folgt LinkHub der
   Systemeinstellung.
-- **Sprache**: Neben dem ◐ sitzt der Sprachumschalter (Flagge). LinkHub
+- **Sprache**: Daneben steht hinter der Weltkugel die Sprachwahl. LinkHub
   gibt es auf Deutsch und Englisch. Beim ersten Besuch entscheidet die
-  Browsersprache, danach gilt die gewählte Sprache. Sind englische Namen
+  bevorzugte Sprache des Browsers; eine eigene Wahl merkt sich der Browser. Sind englische Namen
   und Beschreibungen gepflegt, zeigt die englische Ansicht sie an.
+- **Telefon**: Sprache, Hell/Dunkel und Anmeldung stehen hinter **Menü**.
 
 Fehlt eine Applikation oder stimmt ein Link nicht? Dann hilft die IT oder
 ein Manager von LinkHub. Ein Eintrag ist in einer Minute geändert.
@@ -41,12 +51,12 @@ pflegen (oben rechts **Anmelden**).
   einen 6-stelligen Code aus der Authenticator-App ab. Ohne Handy geht
   einer der Wiederherstellungscodes.
 - Nach 10 Fehlversuchen ist ein Benutzername 30 Minuten gesperrt.
-- **Abmelden**: Knopf oben rechts.
+- **Abmelden**: im Menü hinter Ihrem Namen oben rechts.
 
 Im Demo-Modus gelten `admin/admin` und `manager/manager`.
 
 ## Mein Konto
-Ein Klick auf den eigenen Namen oben rechts öffnet **Mein Konto**:
+Hinter Ihrem Namen oben rechts steht **Mein Konto**:
 
 - **Passwort ändern** (nur eigene LinkHub-Konten; Firmenkonten ändern ihr
   Passwort im Verzeichnis). Ein neues Passwort meldet das Konto auf allen
@@ -61,7 +71,7 @@ Ein Klick auf den eigenen Namen oben rechts öffnet **Mein Konto**:
 
 ## Pflege (Manager)
 Nach der Anmeldung erscheinen oben die Menüpunkte **Applikationen** und
-**Struktur**.
+**Struktur**, am Telefon hinter **Menü**.
 
 ### Applikationen
 - **Neu anlegen / Bearbeiten**: Name, Beschreibung (ein Satz für die
@@ -75,15 +85,19 @@ Nach der Anmeldung erscheinen oben die Menüpunkte **Applikationen** und
   ganzen Bereich) und/oder zu einzelnen Abteilungen. Ohne Zuordnung
   erscheint sie nur im Filter „Alle“ – sinnvoll für Anwendungen, die alle
   betreffen (z. B. Webmail, Zeiterfassung).
-- **Inaktiv** nimmt eine Kachel aus dem Portal, ohne sie zu löschen.
+- **Inaktiv** nimmt eine Kachel aus dem Portal, ohne sie zu löschen; in der
+  Liste steht dann „nicht im Portal“ dabei.
 - **Löschen** fragt vorher nach.
 
 ### Struktur
 Die Seite „Struktur“ pflegt die Filterebenen und Abschnitte direkt in der
-Tabelle: Werte ändern und in der Zeile „Speichern“ klicken. Am Telefon
-steht jede Zeile als Karte untereinander.
+Tabelle: Werte ändern und in der Zeile „Speichern“ klicken; der Knopf wird
+farbig, sobald etwas geändert ist. Die gestrichelte letzte Zeile legt einen
+neuen Eintrag an. Am Telefon steht jede Zeile als Karte untereinander.
 
-- **Bereiche** — oberste Filterebene (Reihenfolge über die Zahl)
+- **Bereiche** — oberste Filterebene (Reihenfolge über die Zahl, bei gleicher
+  Zahl alphabetisch). „Filter-Link“ ist die Adresse zum Weitergeben; sie
+  ändert sich mit dem Namen
 - **Abteilungen** — je Bereich, zweite Filterebene
 - **Kategorien** — Abschnitte der Startseite; Applikationen ohne
   Kategorie stehen unter „Weitere“

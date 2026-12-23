@@ -3,13 +3,14 @@
 namespace App\Models;
 
 use App\Models\Concerns\Auditable;
+use App\Models\Concerns\SortsByName;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Application extends Model
 {
-    use Auditable;
+    use Auditable, SortsByName;
 
     protected $fillable = ['name', 'name_en', 'description', 'description_en', 'url', 'manual_url', 'category_id', 'sort_order', 'active'];
     protected $casts = ['active' => 'boolean'];
@@ -64,33 +65,55 @@ class Application extends Model
         return implode(', ', $parts);
     }
 
+    /** Füllwörter, die im Kürzel nicht zählen / Filler words that do not count in the monogram */
+    private const FILLER_WORDS = ['und', 'der', 'die', 'das', 'des', 'für', 'von', 'vom', 'zur', 'zum', 'mit', 'im', 'and', 'the', 'of', 'for', 'to', '&', '+'];
+
     /**
-     * Monogramm für die Kachel (max. 2 Initialen), z. B. "DokuWiki" -> "DW"
+     * Kürzel, die auch auf Kfz-Kennzeichen gesperrt sind („SAP S/4HANA“ wäre sonst „SS“)
+     * Monograms that are banned on German number plates too ("SAP S/4HANA" would be "SS")
+     */
+    private const BANNED_MONOGRAMS = ['SS', 'SA', 'KZ', 'HJ', 'NS'];
+
+    /**
+     * Kürzel für das Schild der Kachel: zwei Wörter „ERP-System“ -> „ES“, auch
+     * „DokuWiki“ -> „DW“; ein Wort „Intranet“ -> „In“. Es richtet sich immer
+     * nach dem deutschen Namen, damit es in jeder Sprache dasselbe bleibt.
      *
-     * Monogram for the tile (max. 2 initials), e.g. "DokuWiki" -> "DW"
+     * Monogram for the sign of the tile: two words "ERP-System" -> "ES", also
+     * "DokuWiki" -> "DW"; one word "Intranet" -> "In". It always follows the
+     * German name so that it stays the same in every language.
      */
     public function monogram(): string
     {
-        $words = preg_split('/[\s\-_\/]+/u', trim($this->name)) ?: [];
-        $letters = collect($words)
-            ->filter()
-            ->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))
-            ->take(2);
+        $words = preg_split('/[^\p{L}\p{N}&+]+|(?<=\p{Ll})(?=\p{Lu})/u', trim($this->name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $meaningful = array_values(array_filter($words, fn ($w) => ! in_array(mb_strtolower($w), self::FILLER_WORDS, true)));
 
-        if ($letters->count() < 2) {
-            return mb_strtoupper(mb_substr($this->name, 0, 2));
+        if (count($meaningful) >= 2) {
+            $initials = mb_strtoupper(mb_substr($meaningful[0], 0, 1).mb_substr($meaningful[1], 0, 1));
+            if (! in_array($initials, self::BANNED_MONOGRAMS, true)) {
+                return $initials;
+            }
         }
+        $word = $meaningful[0] ?? $words[0] ?? trim($this->name);
 
-        return $letters->implode('');
+        return mb_strtoupper(mb_substr($word, 0, 1)).mb_substr($word, 1, 1);
     }
 
     /**
-     * Deterministischer Farbton (0–359) aus dem Namen — pflegearm statt Icon-Upload
+     * Farbe des Schilds (1–12, siehe .tone-… in app.css). Sie hängt am Eintrag,
+     * nicht am Namen: Wer eine Applikation umbenennt, behält ihr Erkennungszeichen,
+     * und nacheinander angelegte Einträge bekommen verschiedene Farben. Jede Runde
+     * beginnt fünf Farben weiter, damit sich im Raster nicht Spalten einfärben.
      *
-     * Deterministic hue (0–359) from the name — low-maintenance instead of an icon upload
+     * Colour of the sign (1–12, see .tone-… in app.css). It belongs to the entry,
+     * not to the name: renaming an application keeps its recognisable sign, and
+     * entries created one after the other get different colours. Every round starts
+     * five colours further on so that no columns of one colour appear in the grid.
      */
-    public function hue(): int
+    public function tone(): int
     {
-        return hexdec(substr(md5(mb_strtolower($this->name)), 0, 4)) % 360;
+        $n = max(1, (int) $this->id) - 1;
+
+        return ($n + intdiv($n, 12) * 5) % 12 + 1;
     }
 }

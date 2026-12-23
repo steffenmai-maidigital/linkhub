@@ -6,13 +6,9 @@
     "require": {
         "php": "^8.4",
         "bacon/bacon-qr-code": "^3.0",
-        "laravel/framework": "^13.0",
+        "laravel/framework": "^13.49",
         "league/commonmark": "^2.6",
         "spatie/laravel-activitylog": "^4.12"
-    },
-    "require-dev": {
-        "fakerphp/faker": "^1.23",
-        "phpunit/phpunit": "^11.0"
     },
     "autoload": {
         "psr-4": {

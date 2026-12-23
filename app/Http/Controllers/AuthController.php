@@ -26,8 +26,14 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 class AuthController extends Controller
 {
-    public function showLogin()
+    public function showLogin(Request $request)
     {
+        // Schon angemeldet (altes Lesezeichen, zweiter Reiter): kein zweites Formular zeigen
+        // Already signed in (old bookmark, second tab): do not show a second form
+        if ($request->user()) {
+            return redirect()->route('home');
+        }
+
         return view('auth.login', ['directory' => Directory::enabled()]);
     }
 
@@ -43,7 +49,9 @@ class AuthController extends Controller
         // IP-Adresse: 10 Fehlversuche → 30 Minuten gesperrt (Standard 06)
         // Throttle password guessing per username, independent of the
         // IP address: 10 failed attempts → locked for 30 minutes (Standard 06)
-        $throttle = 'sign-in:' . $name;
+        // Schlüssel aus dem Konto, nicht aus der Eingabe: „FIRMA\name“ und „name@firma“ zählen wie „name“
+        // Key from the account, not from the input: "COMPANY\name" and "name@company" count like "name"
+        $throttle = User::signInThrottle($name);
         if (RateLimiter::tooManyAttempts($throttle, 10)) {
             $minutes = (int) ceil(RateLimiter::availableIn($throttle) / 60);
 
@@ -65,6 +73,10 @@ class AuthController extends Controller
         } else {
             $directory = Directory::fromSettings();
             if (! $directory) {
+                // Gleich viel Rechenzeit wie bei einem vorhandenen Konto, sonst verriete die Antwortzeit den Namen
+                // Same computing time as for an existing account, otherwise the response time would reveal the name
+                Hash::make($data['password']);
+
                 return $fail(__('Anmeldung fehlgeschlagen.'));
             }
             try {
@@ -103,6 +115,7 @@ class AuthController extends Controller
             $request->session()->put('login.2fa', [
                 'id' => $user->id, 'until' => now()->addMinutes(5)->timestamp,
                 'groups' => $groups, 'policy' => $policy,
+                'fingerprint' => $user->passwordFingerprint(),
             ]);
 
             return redirect()->route('login.code');
@@ -220,6 +233,7 @@ class AuthController extends Controller
         // the lock, password changes and mandatory two-factor for months
         Auth::login($user);
         $request->session()->regenerate();
+        $request->session()->put('signed_in_at', now()->timestamp);
         $request->session()->put('mfa_policy', $policy);
         // Gruppen der Anmeldung: EnsureMfa prüft die Richtlinie damit bei jeder Anfrage neu
         // Groups of the sign-in: EnsureMfa re-checks the policy with them on every request
@@ -250,8 +264,9 @@ class AuthController extends Controller
         }
         $user = User::find($p['id']);
 
-        // zwischen Passwort und Code gesperrt: neu anmelden / locked between password and code: sign in again
-        return $user?->active ? $user : null;
+        // Zwischen Passwort und Code gesperrt oder das Passwort geändert: neu anmelden
+        // Locked or password changed between password and code: sign in again
+        return $user?->active && hash_equals((string) ($p['fingerprint'] ?? ''), $user->passwordFingerprint()) ? $user : null;
     }
 
     public function logout(Request $request)

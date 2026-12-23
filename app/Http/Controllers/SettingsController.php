@@ -6,6 +6,7 @@ use App\Models\ActivityLog as Activity;
 use App\Models\Setting;
 use App\Services\LicenseService;
 use App\Support\Directory;
+use App\Support\SvgLogo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -65,7 +66,7 @@ class SettingsController extends Controller
             'brand_accent_color' => ['nullable', $hex],
             'brand_footer_color' => ['nullable', $hex],
             'brand_footer_text'  => ['nullable', 'string', 'max:255'],
-            'logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg,svg,webp', 'max:2048'],
+            'logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg,svg,webp', 'max:2048', SvgLogo::rule()],
             // Platz für den vollständigen DN, zu dem ein Name beim Speichern wird
             // Room for the full DN a name turns into on save
             'ad_group_admins'   => ['nullable', 'string', 'max:1000'],
@@ -99,6 +100,16 @@ class SettingsController extends Controller
             ]);
         }
 
+        // Ein Farbfeld schickt immer einen Wert mit. Die Produktfarbe zählt als „nichts gewählt“,
+        // sonst fröre schon das erste Speichern sie ein, und der Dunkelmodus verlöre seine eigene Abstufung
+        // A colour field always sends a value. The product colour counts as "nothing chosen", otherwise
+        // the first save would freeze it, and dark mode would lose its own shade
+        foreach (config('product.colors') as $key => $default) {
+            if (strcasecmp((string) ($data[$key] ?? ''), $default) === 0) {
+                $data[$key] = null;
+            }
+        }
+
         // Harte Untergrenze der Backup-Aufbewahrung durchsetzen
         // Enforce the hard minimum of backup retention
         $data['backup_retention_days'] = (string) max(
@@ -106,11 +117,21 @@ class SettingsController extends Controller
             (int) $data['backup_retention_days']
         );
 
-        // Alles oder nichts: Ist eine Gruppe mehrdeutig, bleibt keine Änderung
-        // gespeichert, das Formular zeigt die Eingaben mit dem Fehler am Feld
-        // All or nothing: if a group is ambiguous, no change stays saved, the
-        // form shows the entries with the error at the field
-        DB::transaction(function () use ($request, $data) {
+        // Gruppen eindeutig: Ein Name wird mit den neuen Verbindungsdaten zum DN;
+        // gibt es ihn in mehreren OUs, kommt ein Fehler am Feld. Das fragt das
+        // Verzeichnis und läuft deshalb vor der Transaktion: Ein Server, der nicht
+        // antwortet, hielte sonst die Datenbank für alle anderen gesperrt.
+        // Unambiguous groups: a name becomes its DN with the new connection
+        // settings; if it exists in several OUs, an error appears at the field.
+        // This asks the directory and therefore runs before the transaction: a
+        // server that does not answer would otherwise lock the database for everyone.
+        $directory = $request->only(Directory::KEYS) + ['ldap_enabled' => $request->boolean('ldap_enabled'), 'ldap_certificate' => $request->boolean('ldap_certificate')];
+        $data = array_merge($data, $this->resolveGroups($data, $directory));
+
+        // Alles oder nichts: Scheitert eine Prüfung, bleibt keine Änderung gespeichert
+        // All or nothing: if a check fails, no change stays saved
+        $before = Setting::pluck('value', 'key')->all();
+        DB::transaction(function () use ($request, $data, $directory) {
             // Impressum und Datenschutz (Standard 03)
             // Imprint (legal notice) and privacy policy (Standard 03)
             \App\Support\LegalPages::save($request);
@@ -121,41 +142,83 @@ class SettingsController extends Controller
 
             // Anmeldung über das Verzeichnis (Standard 09)
             // Sign-in via the directory (Standard 09)
-            Directory::save($request->only(Directory::KEYS) + ['ldap_enabled' => $request->boolean('ldap_enabled'), 'ldap_certificate' => $request->boolean('ldap_certificate')]);
-
-            // Gruppen eindeutig: ein Name wird mit den eben gespeicherten Verbindungsdaten
-            // zum DN; gibt es ihn in mehreren OUs, kommt ein Fehler am Feld
-            // Unambiguous groups: a name becomes its DN with the connection settings just
-            // saved; if it exists in several OUs, an error appears at the field
-            $errors = [];
-            foreach (self::GROUP_KEYS as $key) {
-                if (blank($data[$key] ?? null)) {
-                    continue;
-                }
-                $resolved = Directory::resolveGroups($data[$key]);
-                if ($resolved['error']) {
-                    $errors[$key] = $resolved['error'];
-                } else {
-                    Setting::set($key, $resolved['value']);
-                }
-            }
-            if ($errors) {
-                throw ValidationException::withMessages($errors);
-            }
+            Directory::save($directory);
         });
 
         // Firmenlogo hochladen bzw. entfernen (public/uploads, per Volume persistent)
         // Upload or remove the company logo (public/uploads, persistent via volume)
-        if ($request->boolean('remove_logo')) {
-            $this->deleteLogo();
-            Setting::set('brand_logo_path', null);
-        } elseif ($request->hasFile('logo')) {
-            $this->storeLogo($request->file('logo'));
+        try {
+            if ($request->boolean('remove_logo')) {
+                $this->deleteLogo();
+                Setting::set('brand_logo_path', null);
+            } elseif ($request->hasFile('logo')) {
+                $this->storeLogo($request->file('logo'));
+            }
+        } finally {
+            // Auch wenn das Logo scheitert: Die übrigen Einstellungen sind schon gespeichert
+            // Even if the logo fails: the other settings are already saved
+            activity('Einstellungen')->causedBy($request->user())
+                ->withProperties(['changed' => $this->changes($before, Setting::pluck('value', 'key')->all())])
+                ->log('Einstellungen geändert');
         }
 
-        activity('Einstellungen')->causedBy($request->user())->log('Einstellungen geändert');
-
         return back()->with('ok', __('Einstellungen gespeichert.'));
+    }
+
+    /**
+     * Gruppennamen zum DN auflösen, mit den Verbindungsdaten aus dem Formular,
+     * aber ohne sie schon zu speichern: Directory::save() läuft kurz in einer
+     * Transaktion, die zurückgenommen wird; die Werte daraus gelten nur für die
+     * Abfrage. Wirft ValidationException, wenn ein Name mehrdeutig ist.
+     *
+     * Resolve group names to their DN with the connection settings from the form,
+     * but without saving them yet: Directory::save() runs briefly in a
+     * transaction that is rolled back; its values only apply to the query.
+     * Throws a ValidationException if a name is ambiguous.
+     */
+    private function resolveGroups(array $data, array $directory): array
+    {
+        $groups = array_filter(array_intersect_key($data, array_flip(self::GROUP_KEYS)), fn ($value) => filled($value));
+        if (! $groups) {
+            return [];
+        }
+
+        DB::beginTransaction();
+        try {
+            Directory::save($directory);
+            $values = Setting::whereIn('key', Directory::KEYS)->pluck('value', 'key')->all();
+        } finally {
+            DB::rollBack();
+        }
+        $resolved = Setting::withValues($values, fn () => array_map([Directory::class, 'resolveGroups'], $groups));
+        if ($errors = array_filter(array_map(fn ($group) => $group['error'], $resolved))) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return array_map(fn ($group) => $group['value'], $resolved);
+    }
+
+    /**
+     * Geänderte Einstellungen für das Audit-Log: alter und neuer Wert, bei
+     * Passwörtern und langen Texten nur, dass sie sich geändert haben
+     *
+     * Changed settings for the audit log: old and new value; for passwords and
+     * long texts only that they changed
+     */
+    private function changes(array $before, array $after): array
+    {
+        $out = [];
+        foreach ($after as $key => $value) {
+            $old = (string) ($before[$key] ?? '');
+            if ($old === (string) $value) {
+                continue;
+            }
+            $out[$key] = $key === 'ldap_bind_password' || mb_strlen($old . $value) > 500
+                ? 'geändert / changed'
+                : ['old' => $old, 'new' => (string) $value];
+        }
+
+        return $out;
     }
 
     /**
@@ -201,7 +264,7 @@ class SettingsController extends Controller
 
         if (! is_dir($dir) || ! is_writable($dir)) {
             throw ValidationException::withMessages([
-                'logo' => __('Das Logo konnte nicht gespeichert werden: der Ordner public/uploads ist nicht beschreibbar. Bitte den Container neu starten — die Rechte werden beim Start automatisch gesetzt.'),
+                'logo' => __('Das Logo konnte nicht gespeichert werden: der Ordner public/uploads ist nicht beschreibbar. Bitte den Container neu starten – die Rechte werden beim Start automatisch gesetzt.'),
             ]);
         }
 
@@ -258,8 +321,11 @@ class SettingsController extends Controller
 
         activity('Audit')->withProperties($result)->log('Hash-Kette geprüft');
 
-        return back()->with('ok', $result['valid']
-            ? __('Hash-Kette geprüft: :n Einträge, keine Manipulation feststellbar.', ['n' => $result['checked']])
-            : __('ACHTUNG: Hash-Kette gebrochen ab Eintrag #:id — mögliche Manipulation!', ['id' => $result['first_break']]));
+        if (! $result['valid']) {
+            return back()->withErrors(['audit' => __('Integrität des Audit-Logs verletzt: Ab Eintrag #:id passt die Hash-Kette nicht. Mögliche Manipulation.', ['id' => $result['first_break']])]);
+        }
+
+        return back()->with('ok', __('Hash-Kette geprüft: :n Einträge, keine Manipulation feststellbar.', ['n' => $result['checked']])
+            . ($result['parallel'] ? ' ' . __(':n Einträge aus Versionen bis 26112001 entstanden gleichzeitig und haben denselben Vorgänger; verändert ist daran nichts.', ['n' => $result['parallel']]) : ''));
     }
 }

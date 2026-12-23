@@ -24,6 +24,12 @@
   durch einen Administrator oder den Notzugang), enden alle Sitzungen mit dem
   alten Stand beim nächsten Aufruf; beim eigenen Wechsel bleibt die laufende
   Sitzung.
+- **Höchstdauer mit Verzeichniskonto:** 10 Stunden ab der Anmeldung
+  (`Directory::SESSION_HOURS`). Eine Sperre im Verzeichnis bemerkt die
+  Anwendung erst bei der nächsten Anmeldung, spätestens also dann. Absenden
+  und Speichern gehen eine Stunde länger, damit ein begonnenes Formular nicht
+  verloren geht. Wer sofort sperren will, sperrt das Konto auch in der
+  Benutzerverwaltung.
 - **Verzeichnis** (Active Directory, Samba AD, OpenLDAP, Univention) ist
   optional: nur LDAP-Bind, LinkHub speichert keine Verzeichnis-Passwörter.
   Das Servicekonto liest nur; sein Passwort liegt mit `APP_KEY`
@@ -43,7 +49,9 @@
 - **Zwei-Faktor (TOTP)** je Gruppe als Pflicht, wählbar oder aus;
   Geheimnis und Wiederherstellungscodes verschlüsselt (Codes nur als
   Hash), Schutz gegen Wiederverwendung eines Codes, 5 falsche Codes →
-  5 Minuten Pause. Ist der zweite Faktor Pflicht und noch nicht
+  5 Minuten Pause. Ein eingerichteter zweiter Faktor lässt sich nur über
+  Ausschalten mit Bestätigung ersetzen; ändert sich das Passwort zwischen
+  Passwort- und Code-Abfrage, beginnt die Anmeldung von vorn. Ist der zweite Faktor Pflicht und noch nicht
   eingerichtet, ist nur die Konto-Seite erreichbar. Die Stufe prüft die
   Middleware `EnsureMfa` bei jeder Anfrage neu (strengere aus Anmeldung und
   aktueller Richtlinie).
@@ -55,7 +63,9 @@
 - **Gesperrte Konten** können sich nicht anmelden und verlieren eine
   laufende Sitzung beim nächsten Seitenaufruf (`EnsureActiveAccount`).
 - Anmeldeversuche sind gedrosselt (10 je Minute und Adresse, dazu
-  10 Fehlversuche je Benutzername → 30 Minuten Sperre); Sitzungen werden
+  10 Fehlversuche je Konto → 30 Minuten Sperre; `FIRMA\name` und
+  `name@firma.de` zählen wie `name`). Ein unbekannter Name kostet so viel
+  Rechenzeit wie ein bekannter. Sitzungen werden
   beim Login neu erzeugt (Schutz gegen Session-Fixation), CSRF-Schutz auf
   allen Formularen, Abmelden beendet die Sitzung serverseitig. Es gibt
   kein „Angemeldet bleiben“ (kein Erinnerungs-Cookie).
@@ -75,14 +85,19 @@
   fremde Adresse aus dem Referer.
 
 ## Nachvollziehbarkeit (Audit)
-- Alle Pflege-Aktionen (Applikationen, Struktur, Einstellungen) sowie An-
-  und Abmeldungen werden mit Benutzer, Zeitpunkt und Feldwerten
-  protokolliert (spatie/activitylog).
+- Alle Pflege-Aktionen (Applikationen samt Zuordnung, Struktur,
+  Einstellungen, Konten und Rechte) sowie An- und Abmeldungen werden mit
+  Benutzer, Zeitpunkt und Feldwerten protokolliert (spatie/activitylog). Von
+  Passwörtern steht dort nur, dass sie neu sind.
 - **Hash-Kette:** Jeder Audit-Eintrag trägt einen SHA-256-Hash über den
   Vorgänger-Hash plus den eigenen Inhalt. Nachträgliche Änderung oder
   Entfernung einzelner Einträge bricht die Kette und ist über den Button
   „Hash-Kette prüfen" nachweisbar; das Prüfergebnis wird selbst
-  protokolliert.
+  protokolliert. Vorgänger lesen und Eintrag schreiben laufen in einer
+  Transaktion, damit gleichzeitige Einträge nicht am selben Vorgänger hängen.
+- Grenzen: Der Zeitpunkt gehört nicht zum Hash, und wer schreibend an die
+  Datenbankdatei kommt, kann die ganze Kette neu berechnen. Für einen Nachweis
+  gegenüber Dritten zählt der Vergleich mit einer ausgelagerten Sicherung.
 
 ## Datensicherung
 - Nächtliches Backup (01:30 Uhr) als ZIP (Datenbank per `VACUUM INTO`
@@ -98,9 +113,11 @@
   lesbar (`0640`), der Ordner `backups` gehört nur Administratoren.
   Sicherungen bleiben auf dem Server, es gibt keinen Download im Browser.
 - Testsystem-Restore verifiziert die Prüfsumme vor dem Einspielen und liest
-  aus dem ZIP nur die Datenbank; den Schlüssel der Produktion übernimmt das
-  Testsystem nicht. Danach ist die Sitzung beendet (die Konten sind die der
-  Produktion).
+  aus dem ZIP Datenbank und Logo; den Schlüssel der Produktion übernimmt das
+  Testsystem nicht. Zwei-Faktor-Geheimnisse und das Passwort des
+  Servicekontos, die es ohne ihn nicht lesen kann, setzt es zurück. Danach sind
+  alle Sitzungen beendet (die Konten sind die der Produktion), und ein
+  Demo-Modus gilt nicht mehr: Auf Produktionsdaten entsteht nie `admin/admin`.
 
 ## Plattform
 - SQLite im WAL-Modus in einem eigenen Docker-Volume; Uploads getrennt im

@@ -6,7 +6,7 @@ Diese Anleitung gilt für jeden Rechner mit Docker: einen Linux-Server, einen
 Mini-PC oder – zum Ausprobieren – Docker Desktop auf Mac und Windows. Für ein
 Synology- oder QNAP-NAS gibt es eine eigene Anleitung: [synology.md](synology.md).
 
-LinkHub läuft in zwei Containern aus demselben Abbild:
+LinkHub läuft in zwei Containern aus demselben Image:
 
 | Container | Aufgabe |
 |---|---|
@@ -17,21 +17,26 @@ LinkHub läuft in zwei Containern aus demselben Abbild:
 
 - Docker 24 oder neuer mit Docker Compose (`docker compose version` zeigt die Version)
 - mindestens 1 GB freier Arbeitsspeicher und 2 GB Speicherplatz
-- Internetzugang **nur beim Bauen** des Abbilds (Composer lädt Laravel und
-  weitere Pakete). Im Betrieb braucht LinkHub kein Internet.
-- für den Normalbetrieb: Zugriff auf einen Domain Controller (LDAP, besser LDAPS)
+- Internetzugang zu `ghcr.io` für das Image (gut 200 MB) und seine Updates. Im
+  Betrieb braucht LinkHub kein Internet.
+- für die Anmeldung über ein Verzeichnis (freiwillig): Zugriff auf einen Domain
+  Controller (LDAP, besser LDAPS)
 
-## 1. Dateien holen
+## 1. Compose-Datei holen
 
 ```bash
-git clone https://github.com/steffenmai-maidigital/linkhub.git
+mkdir -p linkhub/backups
 cd linkhub
-mkdir -p backups
+curl -fLO https://raw.githubusercontent.com/steffenmai-maidigital/linkhub/main/docker-compose.yml
 ```
 
-Ohne Git: auf GitHub **Code → Download ZIP** wählen, das ZIP entpacken, in den
-Ordner wechseln und darin den Ordner `backups` anlegen. In diesem Ordner
-landen die nächtlichen Sicherungen.
+Mehr Dateien sind nicht nötig, das Programm steckt im fertigen Image. Ohne
+`curl`: die [Datei auf GitHub](https://github.com/steffenmai-maidigital/linkhub/blob/main/docker-compose.yml)
+öffnen und mit **Download raw file** in den Ordner speichern.
+
+- In `backups` landen die nächtlichen Sicherungen.
+- Der Ordnername wird zum Projektnamen, und an ihm hängen die Volumes mit den
+  Daten. Den Ordner deshalb später nicht umbenennen.
 
 ## 2. Zum Ausprobieren starten
 
@@ -41,11 +46,11 @@ läuft LinkHub im **Demo-Modus**: ohne Active Directory,
 mit Beispieldaten und festen Demo-Konten. Das Portal selbst ist ohne Anmeldung nutzbar; angemeldet wird nur zur Pflege.
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 docker compose logs -f app
 ```
 
-Der erste Start baut das Abbild und dauert einige Minuten. Fertig ist er,
+Der erste Start lädt das Image und dauert ein bis zwei Minuten. Fertig ist er,
 wenn im Protokoll `resuming normal operations` erscheint (Protokoll mit **Strg+C** verlassen). Dann im Browser öffnen:
 <http://localhost:7280> bzw. `http://<Server-IP>:7280`.
 
@@ -140,21 +145,50 @@ erreichbar sein soll nur der Reverse Proxy.
 
 ## Ausprobieren ohne Compose
 
-Für einen schnellen Blick genügt ein einzelner Container. Alle Daten gehen beim
-Beenden verloren.
+Für einen schnellen Blick genügt ein Befehl. Die Demo ist nur auf dem eigenen
+Rechner erreichbar; beim Beenden mit **Strg+C** gehen alle Daten verloren.
 
 ```bash
-docker build -t linkhub:dev .
-docker run --rm -p 7280:80 -e DEMO_MODE=true linkhub:dev
+docker run --rm -p 127.0.0.1:7280:80 -e DEMO_MODE=true ghcr.io/steffenmai-maidigital/linkhub:latest
 ```
+
+## Selbst bauen
+
+Nötig ist das nur für eigene Änderungen am Programm.
+
+```bash
+git clone https://github.com/steffenmai-maidigital/linkhub.git
+cd linkhub
+mkdir -p backups
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+Der Bau lädt PHP, Laravel und weitere Pakete aus dem Internet und dauert beim
+ersten Mal je nach Rechner 5 bis 20 Minuten. Das Image heißt danach
+`linkhub:local`.
+
+- **Quellcode anbieten:** Wer eine veränderte Fassung für andere betreibt, muss
+  ihnen deren Quellcode anbieten (AGPL). Dafür `SOURCE_URL` in der
+  `docker-compose.yml` auf das eigene Repo setzen.
+- **Update:** eigene Änderungen committen, `git pull`, dann denselben Befehl mit
+  `--build` noch einmal ausführen. Jede neue Version holt dabei auch die
+  PHP-Pakete frisch.
+- **Patches zwischen zwei Versionen:** Den wöchentlichen Neubau gibt es nur für
+  das fertige Image. Beim eigenen Bau einmal im Monat ohne Zwischenspeicher
+  bauen:
+
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.build.yml build --no-cache
+  docker compose -f docker-compose.yml -f docker-compose.build.yml up -d
+  ```
 
 ## Häufige Probleme
 
 | Problem | Lösung |
 |---|---|
-| Der Bau bricht ab | Meist fehlte kurz das Internet beim Laden der Pakete. `docker compose up -d --build` einfach noch einmal ausführen. |
-| Der Container startet nicht, im Protokoll steht „Downgrade abgelehnt“ | Die Datenbank stammt von einer neueren Version als das Abbild. Siehe [betrieb.md](betrieb.md#zurück-zu-einer-älteren-version). |
+| Das Image lässt sich nicht laden | Prüfen, ob der Rechner `ghcr.io` erreicht (Firewall, Proxy), dann `docker compose pull` wiederholen. |
+| Der Container startet nicht, im Protokoll steht „Downgrade abgelehnt“ | Die Datenbank stammt von einer neueren Version als das Image. Siehe [betrieb.md](betrieb.md#zurück-zu-einer-älteren-version). |
 | „Server Error“ im Browser | Kurz `APP_DEBUG: "true"` setzen, `docker compose up -d`, Fehlermeldung lesen und danach unbedingt wieder `"false"` setzen. |
 | Seite ohne Gestaltung (nur Text) | `APP_URL` passt nicht zur aufgerufenen Adresse, siehe [reverse-proxy.md](reverse-proxy.md). |
-| Anmeldung schlägt fehl | Mit `LDAP_LOGGING: "true"` stehen die LDAP-Meldungen im Protokoll (`docker compose logs app`). Häufige Ursachen: falscher Basis-DN, Servicekonto gesperrt, Zertifikat des Domain Controllers wird nicht vertraut. |
+| Anmeldung über das Verzeichnis schlägt fehl | Unter **Einstellungen → Anmeldung** „Verbindung testen“ klicken; die genaue Meldung steht unter **Hilfe → Letzte Fehler**. Häufige Ursachen: falscher Basis-DN, Servicekonto gesperrt, Zertifikat des Domain Controllers wird nicht vertraut. |
 | „Zu viele Fehlversuche für diesen Benutzernamen“ | Nach 10 falschen Passwörtern ist der Name 30 Minuten gesperrt. Abwarten – oder den Zwischenspeicher leeren: `docker exec linkhub php artisan cache:clear`. |

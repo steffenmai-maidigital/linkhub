@@ -6,6 +6,7 @@ use App\Http\Middleware\AuthenticateSession;
 use App\Models\User;
 use App\Support\Directory;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 
 /**
@@ -21,9 +22,11 @@ class UserController extends Controller
 {
     public function index(Request $request)
     {
-        $query = User::orderBy('name');
+        $query = User::byName();
         // alter Parameter ?suche= (Lesezeichen) gilt weiter / old parameter ?suche= (bookmarks) still works
-        if ($s = trim((string) $request->input('search', $request->input('suche')))) {
+        $search = $request->input('search', $request->input('suche'));
+        $s = is_string($search) ? trim($search) : '';
+        if ($s !== '') {
             $query->where(fn ($q) => $q->where('name', 'like', "%$s%")
                 ->orWhere('username', 'like', "%$s%")
                 ->orWhere('email', 'like', "%$s%"));
@@ -31,6 +34,7 @@ class UserController extends Controller
 
         return view('settings.users', [
             'users'       => $query->get(),
+            'search'      => $s,
             'directory'   => Directory::enabled(),
             'credentials' => session('credentials'),
             // alter Parameter ?bearbeiten= gilt weiter / old parameter ?bearbeiten= still works
@@ -56,7 +60,8 @@ class UserController extends Controller
             'is_manager'  => $request->boolean('is_manager') || $request->boolean('is_admin'),
             'active'      => true,
         ]);
-        activity('Benutzer')->causedBy($request->user())->performedOn($user)->log('Eigenes Konto angelegt');
+        activity('Benutzer')->causedBy($request->user())->performedOn($user)
+            ->withProperties($user->only(['username', 'is_admin', 'is_manager']))->log('Eigenes Konto angelegt');
 
         return redirect()->route('users.index')
             ->with('ok', __('Konto :name angelegt.', ['name' => $user->name]))
@@ -100,20 +105,39 @@ class UserController extends Controller
                 } else {
                     $user->setInitialPassword($data['password']);
                 }
-                \Illuminate\Support\Facades\RateLimiter::clear('sign-in:' . $user->username);
+                RateLimiter::clear(User::signInThrottle($user->username));
             }
         }
         if (! $user->is($request->user())) {
             $user->active = $request->boolean('active');
         }
         $user->mfa_policy = $data['mfa_policy'] ?: null;
+        $changes = $this->changes($user);
         $user->save();
         if ($keepSession) {
             AuthenticateSession::keep($request, $user);
         }
-        activity('Benutzer')->causedBy($request->user())->performedOn($user)->log('Konto geändert');
+        activity('Benutzer')->causedBy($request->user())->performedOn($user)
+            ->withProperties(['changed' => $changes])->log('Konto geändert');
 
         return redirect()->route('users.index')->with('ok', __('Konto gespeichert.'));
+    }
+
+    /**
+     * Was sich gleich ändert, für das Audit-Log: vor allem, wer welche Rechte
+     * bekommt. Vom Passwort steht dort nur, dass es neu ist.
+     *
+     * What is about to change, for the audit log: above all who gets which
+     * rights. About the password it only says that it is new.
+     */
+    private function changes(User $user): array
+    {
+        $out = [];
+        foreach (array_keys($user->getDirty()) as $key) {
+            $out[$key] = $key === 'password' ? 'geändert / changed' : ['old' => $user->getOriginal($key), 'new' => $user->{$key}];
+        }
+
+        return $out;
     }
 
     public function resetPassword(Request $request, User $user)
@@ -128,7 +152,7 @@ class UserController extends Controller
         // New initial password: change it at the next sign-in; all sessions of this account end
         $password = User::initialPassword();
         $user->setInitialPassword($password)->save();
-        \Illuminate\Support\Facades\RateLimiter::clear('sign-in:' . $user->username);
+        RateLimiter::clear(User::signInThrottle($user->username));
         activity('Benutzer')->causedBy($request->user())->performedOn($user)->log('Passwort zurückgesetzt');
 
         return redirect()->route('users.index')

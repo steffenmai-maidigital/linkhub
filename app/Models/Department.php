@@ -3,13 +3,14 @@
 namespace App\Models;
 
 use App\Models\Concerns\Auditable;
+use App\Models\Concerns\SortsByName;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Department extends Model
 {
-    use Auditable;
+    use Auditable, SortsByName;
 
     protected $fillable = ['area_id', 'name', 'name_en', 'slug', 'sort_order', 'active'];
     protected $casts = ['active' => 'boolean'];

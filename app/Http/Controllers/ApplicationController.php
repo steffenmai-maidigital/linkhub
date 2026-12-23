@@ -12,7 +12,7 @@ class ApplicationController extends Controller
     public function index()
     {
         $items = Application::with(['category', 'areas', 'departments.area'])
-            ->orderBy('name')
+            ->byName()
             ->paginate(50);
 
         return view('applications.index', compact('items'));
@@ -32,8 +32,8 @@ class ApplicationController extends Controller
     {
         return view('applications.form', [
             'item'       => $item,
-            'categories' => Category::orderBy('sort_order')->orderBy('name')->get(),
-            'areas'      => Area::with('departments')->orderBy('sort_order')->orderBy('name')->get(),
+            'categories' => Category::orderBy('sort_order')->byName()->get(),
+            'areas'      => Area::with('departments')->orderBy('sort_order')->byName()->get(),
         ]);
     }
 
@@ -97,7 +97,14 @@ class ApplicationController extends Controller
         $areas = collect($request->input('areas', []))->map(fn ($v) => (int) $v)->all();
         $departments = collect($request->input('departments', []))->map(fn ($v) => (int) $v)->all();
 
-        $item->areas()->sync($areas);
-        $item->departments()->sync($departments);
+        $changed = array_filter([...array_values($item->areas()->sync($areas)), ...array_values($item->departments()->sync($departments))]);
+        if ($changed) {
+            // Zuordnungen stehen in eigenen Tabellen, das Modell meldet sie dem Audit-Log nicht
+            // Assignments live in their own tables, the model does not report them to the audit log
+            activity(class_basename($item))->performedOn($item)->withProperties([
+                'areas'       => $item->areas()->pluck('name')->all(),
+                'departments' => $item->departments()->pluck('name')->all(),
+            ])->log('Sichtbarkeit geändert');
+        }
     }
 }

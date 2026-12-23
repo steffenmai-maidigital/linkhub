@@ -14,7 +14,7 @@
 | Audit-Log | Chronologisches Protokoll mit SHA-256-Hash-Kette und Prüf-Button | Administrator |
 | Mein Konto | Passwort ändern (eigene Konten; meldet alle anderen Geräte ab, Pflicht bei einem Startpasswort), Zwei-Faktor-Anmeldung einrichten | angemeldete Benutzer |
 | Hilfe | Kurzanleitung, System, Lizenz, Handbücher, Änderungshistorie, letzte Fehler (Administratoren), Support | angemeldete Benutzer |
-| Testsystem | Zweite Instanz (Port 7281) mit Übernahme des Produktionsstands (nur die Datenbank, danach neu anmelden) | Administrator |
+| Testsystem | Zweite Instanz (Port 7281) mit Übernahme des Produktionsstands (Datenbank und Logo, danach neu anmelden, Zwei-Faktor zurückgesetzt) | Administrator |
 
 ## Typischer Pflege-Ablauf
 1. Struktur prüfen (neuer Bereich? neue Abteilung? neue Kategorie?)
@@ -24,8 +24,7 @@
 4. Im Portal kontrollieren (Filter und Suche)
 
 ## Update-Verfahren
-Neuen Stand holen (`git pull` oder neue Dateien kopieren) → `docker compose up -d --build`
-(bzw. in einer Container-Oberfläche das Projekt neu erstellen). Beim Start laufen alle neuen Migrationen automatisch; Daten in
+`docker compose pull && docker compose up -d` (in DSM das Image löschen und das Projekt neu erstellen). Beim Start laufen alle neuen Migrationen automatisch; Daten in
 den Volumes bleiben erhalten. Notfall-Reset: `FRESH_DB: "1"` (löscht die DB!).
 
 ## Changelog

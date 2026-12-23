@@ -6,6 +6,7 @@ use App\Models\Area;
 use App\Models\Category;
 use App\Models\Department;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -22,8 +23,8 @@ class StructureController extends Controller
     public function index()
     {
         return view('structure.index', [
-            'areas'      => Area::with('departments')->orderBy('sort_order')->orderBy('name')->get(),
-            'categories' => Category::withCount('applications')->orderBy('sort_order')->orderBy('name')->get(),
+            'areas'      => Area::with('departments')->orderBy('sort_order')->byName()->get(),
+            'categories' => Category::withCount('applications')->orderBy('sort_order')->byName()->get(),
         ]);
     }
 
@@ -75,7 +76,13 @@ class StructureController extends Controller
         abort_unless(in_array($type, self::TYPES), 404);
 
         match ($type) {
-            'areas'       => Area::findOrFail($id)->delete(),
+            // Abteilungen einzeln: Das Löschen über den Fremdschlüssel sähe das Audit-Log nicht
+            // Departments one by one: the audit log would not see the deletion via the foreign key
+            'areas'       => DB::transaction(function () use ($id) {
+                $area = Area::findOrFail($id);
+                $area->departments->each->delete();
+                $area->delete();
+            }),
             'departments' => Department::findOrFail($id)->delete(),
             'categories'  => Category::findOrFail($id)->delete(),
         };

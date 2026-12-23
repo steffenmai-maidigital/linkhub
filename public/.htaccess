@@ -8,10 +8,12 @@
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
-    # Hochgeladene Dateien (Logo): nur Bilder ausliefern
-    # Uploaded files (logo): deliver images only
+    # Hochgeladene Dateien (Logo): nur Bilder ausliefern. Geprüft wird die Datei
+    # selbst, nicht die Adresse: „/uploads/x.php/y.png“ meint x.php
+    # Uploaded files (logo): deliver images only. The file itself is checked,
+    # not the address: "/uploads/x.php/y.png" means x.php
     RewriteCond %{REQUEST_URI} ^/uploads/ [NC]
-    RewriteCond %{REQUEST_URI} !\.(png|jpe?g|webp|svg|gif)$ [NC]
+    RewriteCond %{REQUEST_FILENAME} !\.(png|jpe?g|webp|svg|gif)$ [NC]
     RewriteRule ^ - [F,L]
 
     RewriteCond %{REQUEST_FILENAME} !-d

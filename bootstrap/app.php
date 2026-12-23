@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureManager;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -20,7 +21,18 @@ return Application::configure(basePath: dirname(__DIR__))
         // — otherwise anyone could fake an IP address.
         // Adjustable via TRUSTED_PROXIES ("*" = trust all).
         $proxies = env('TRUSTED_PROXIES', '127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,::1,fc00::/7');
-        $middleware->trustProxies(at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
+        // X-Forwarded-Prefix bleibt außen vor: LinkHub läuft nie unter einem Unterpfad, und
+        // der Wert landete sonst in jeder Adresse der Antwort
+        // X-Forwarded-Prefix is left out: LinkHub never runs below a sub-path, and the
+        // value would otherwise end up in every address of the response
+        $middleware->trustProxies(
+            at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)),
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_HOST
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO
+                | Request::HEADER_X_FORWARDED_AWS_ELB,
+        );
 
         // Sicherheits-Header und sichere Cookies für jede Antwort (Standard 06)
         // Security headers and secure cookies for every response (Standard 06)

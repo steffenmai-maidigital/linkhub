@@ -1,9 +1,7 @@
 @if ($paginator->hasPages())
     <nav class="pager" role="navigation" aria-label="{{ __('Seitennavigation') }}">
-        @if ($paginator->onFirstPage())
-            <span class="pager-btn disabled" aria-hidden="true">‹ {{ __('Zurück') }}</span>
-        @else
-            <a class="pager-btn" href="{{ $paginator->previousPageUrl() }}" rel="prev">‹ {{ __('Zurück') }}</a>
+        @if (! $paginator->onFirstPage())
+            <a class="btn secondary small" href="{{ $paginator->previousPageUrl() }}" rel="prev"><x-icon name="chevron-left" />{{ __('Zurück') }}</a>
         @endif
 
         @if(method_exists($paginator, 'lastPage'))
@@ -14,9 +12,7 @@
         @endif
 
         @if ($paginator->hasMorePages())
-            <a class="pager-btn" href="{{ $paginator->nextPageUrl() }}" rel="next">{{ __('Weiter') }} ›</a>
-        @else
-            <span class="pager-btn disabled" aria-hidden="true">{{ __('Weiter') }} ›</span>
+            <a class="btn secondary small" href="{{ $paginator->nextPageUrl() }}" rel="next">{{ __('Weiter') }}<x-icon name="chevron-right" /></a>
         @endif
     </nav>
 @endif

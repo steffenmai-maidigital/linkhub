@@ -14,7 +14,13 @@ class BackupController extends Controller
      */
     public function backupNow(Request $request, BackupService $backup)
     {
-        $file = $backup->backupNow();
+        try {
+            $file = $backup->backupNow();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->withErrors(['backup' => __('Das Backup ist fehlgeschlagen. Ist der Ordner backups beschreibbar und genug Platz frei? Die genaue Meldung steht unter Hilfe → Letzte Fehler.')]);
+        }
 
         activity('Backup')->causedBy($request->user())
             ->withProperties(['file' => basename($file), 'manual' => true])

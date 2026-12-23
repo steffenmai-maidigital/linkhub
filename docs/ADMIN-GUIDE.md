@@ -8,14 +8,14 @@ Ausführlich: `installation/docker.md`; Beispiel für eine Container-Oberfläche
 1. Quellcode auf den Docker-Host holen (`git clone` oder ZIP von
    GitHub) und im Projektordner den Unterordner `backups/` anlegen
    (manche Container-Oberflächen legen Bind-Mount-Ordner nicht selbst an).
-2. In `docker-compose.yml` `DEMO_MODE` auf `"false"` setzen; Port ist standardmäßig 7280.
+2. `docker-compose.yml` ansehen: `DEMO_MODE` steht auf `"false"`, der Port ist 7280.
    Den `APP_KEY` erzeugt LinkHub beim ersten Start selbst (`/data/.app_key`).
    Der erste Administrator `admin` entsteht als eigenes Konto; sein
    Startpasswort steht im Container-Protokoll (oder vorher `ADMIN_PASSWORD`
    setzen). Ein Startpasswort aus dem Protokoll muss bei der ersten
    Anmeldung unter **Mein Konto** geändert werden. Ein Verzeichnis ist optional und wird danach in der Oberfläche
    eingerichtet (**Einstellungen → 2 · Anmeldung**).
-3. Starten: `docker compose up -d --build` – oder in einer Container-Oberfläche
+3. Starten: `docker compose up -d` – oder in einer Container-Oberfläche
    als Projekt erstellen. Beim ersten Start werden
    Datenbank, Migrationen und (im Demo-Modus) Beispieldaten automatisch
    eingerichtet.
@@ -24,8 +24,8 @@ Es laufen zwei Container: `app` (Weboberfläche) und `scheduler`
 (nächtliches Backup).
 
 ## Update
-Neuen Stand holen (`git pull` oder neue Dateien kopieren) → Projekt
-bereinigen und neu erstellen. Migrationen
+`docker compose pull && docker compose up -d`; in DSM das Image löschen und das
+Projekt neu erstellen (Schritte in `installation/synology.md`). Migrationen
 laufen bei jedem Start automatisch (`migrate --force`); kompilierte
 Templates werden beim Start verworfen, damit Updates sofort greifen.
 Ob der neue Stand läuft, zeigt die Login-Seite (Version + Build) — Datenbanken
@@ -38,7 +38,7 @@ werden. Ausnahme: der Wechsel von 1.0.0 erfordert den Reset (neues
 Schema, siehe Changelog).
 
 ## Benutzer, Rollen & Verzeichnis
-- **Eigene Konten** (Menü **Benutzer**): anlegen, Rechte per Haken
+- **Eigene Konten** (Menü **Verwaltung → Benutzer**): anlegen, Rechte per Haken
   (Manager, Administrator), Passwort zurücksetzen (Startpasswort wird einmal
   angezeigt), sperren, löschen. Das eigene Konto und der letzte Administrator
   sind geschützt. Ein gesperrtes Konto verliert eine laufende Sitzung beim
@@ -53,11 +53,14 @@ Schema, siehe Changelog).
 - **Sitzungen:** Ein neues Passwort beendet alle anderen Sitzungen des Kontos
   beim nächsten Seitenaufruf; die Anmeldeseite sagt dann, warum. Beim eigenen
   Wechsel bleibt die laufende Sitzung.
+  Mit einem Verzeichniskonto endet die Anmeldung spätestens nach 10 Stunden.
+  Soll ein im Verzeichnis gesperrtes Konto sofort draußen sein, das Konto auch
+  hier sperren.
 - **Verzeichnis** (**Einstellungen → 2 · Anmeldung**): Active Directory,
   Samba AD, OpenLDAP oder Univention — Server, Port, LDAPS/STARTTLS,
   Suchbasis, Servicekonto (Passwort verschlüsselt gespeichert), Attribut
   (`sAMAccountName` bzw. `uid`), Filter; Knopf **„Verbindung testen“**.
-  Baustein `App\Support\Directory` (PHP-Erweiterung `ldap`).
+  Komponente `App\Support\Directory` (PHP-Erweiterung `ldap`).
 - **Zwei-Faktor** (**Einstellungen → 2**, unterer Teil): je Gruppe Pflicht,
   wählbar oder aus (Administratoren, Manager, alle übrigen), Verzeichnisgruppen
   mit Pflicht; Einrichtung unter **Mein Konto** mit QR-Code und
@@ -92,12 +95,16 @@ Schema, siehe Changelog).
   Anwendungen.
 
 ## Einstellungen (eine Seite, nummerierte Panels)
+Links springt eine Liste zu den Abschnitten; **Einstellungen speichern**
+bleibt am unteren Rand im Bild und speichert alle sechs auf einmal.
+
 - **1 · Firma & Erscheinungsbild**: Firmenname (ersetzt „LinkHub" im
   Header), Logo-Upload mit Vorschau und Entfernen-Option
   (PNG/JPG/SVG/WebP bis 2 MB, liegt unter `public/uploads` im Volume
   `app-uploads`; die Schreibrechte setzt der Container bei jedem Start
   selbst), Header-, Akzent- und Footer-Farbe per Farbwähler,
-  freier Footer-Text.
+  freier Footer-Text. Jede Farbe geht, auch Gelb: Schrift, Knöpfe und
+  Links passen sich an, damit sie lesbar bleiben.
 - **2 · Anmeldung**: Verzeichnis einschalten und einrichten (siehe oben).
 - **3 · Rollen aus Gruppen des Verzeichnisses**: die beiden Gruppen.
 - **4 · Lizenz**: Lizenznehmer und 20-Zeichen-Schlüssel; nur
@@ -110,7 +117,7 @@ Schema, siehe Changelog).
   eigener Text oder Link auf die Firmen-Homepage; ohne Anmeldung erreichbar
   (`/imprint`, `/privacy`) und auf Anmeldeseite und Footer verlinkt.
   Für die Datenschutzhinweise gibt es eine Vorlage.
-Darunter: „Backup jetzt erstellen" und — nur im Testsystem — die
+Darunter: „Verbindung testen“, „Backup jetzt erstellen" und — nur im Testsystem — die
 Übernahme des Produktionsstands.
 
 ## Sprache
@@ -137,8 +144,17 @@ leere EN-Felder fallen auf den deutschen Text zurück.
   (Port 7281, Ordner `backups-test/` vorher anlegen). Unter
   Einstellungen → Testsystem lässt sich der letzte Produktionsstand
   einspielen; die Prüfsumme wird vorher verifiziert. Danach gelten die Konten
-  der Produktion (neu anmelden). Den App-Schlüssel der Produktion übernimmt
-  das Testsystem nicht.
-- **Audit-Log**: alle Pflege-Aktionen mit Benutzer, Zeit und Feldwerten;
-  „Hash-Kette prüfen" weist nachträgliche Manipulation nach.
-- Anmeldeversuche sind auf 10 pro Minute gedrosselt (Throttle).
+  der Produktion (neu anmelden), auch das Firmenlogo kommt mit. Den
+  App-Schlüssel der Produktion übernimmt das Testsystem nicht und setzt
+  deshalb zurück, was damit verschlüsselt ist: Zwei-Faktor aller Konten und
+  das Passwort des Servicekontos. Ein Demo-Modus endet. Eine Sicherung aus
+  einer neueren Version lehnt das Testsystem ab.
+- **Audit-Log**: alle Pflege-Aktionen mit Benutzer, Zeit und Feldwerten,
+  auch die Zuordnung zu Bereichen und Abteilungen, geänderte Einstellungen
+  und vergebene Rechte (Passwörter nie, nur dass sie neu sind). „Hash-Kette
+  prüfen" weist nachträgliche Manipulation nach. Einträge aus Versionen bis
+  26112001, die im selben Augenblick entstanden, nennt die Prüfung eigens; das
+  ist keine Manipulation.
+- Anmeldeversuche sind auf 10 pro Minute und Adresse begrenzt; nach
+  10 Fehlversuchen ist ein Konto 30 Minuten gesperrt. Ein neues Passwort durch
+  den Administrator hebt die Sperre auf.

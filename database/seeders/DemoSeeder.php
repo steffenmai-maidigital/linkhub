@@ -87,7 +87,7 @@ class DemoSeeder extends Seeder
         // [name, name EN, description, description EN, category, areas, departments]
         $apps = [
             ['Intranet', null, 'Neuigkeiten, Speiseplan und schwarzes Brett der Unternehmensgruppe.', 'Company news, canteen menu and notice board of the group.', 'Kommunikation', [], []],
-            ['Webmail', null, 'E-Mail-Zugriff über den Browser — auch von unterwegs.', 'E-mail access via the browser — also on the go.', 'Kommunikation', [], []],
+            ['Webmail', null, 'E-Mail-Zugriff über den Browser – auch von unterwegs.', 'E-mail access via the browser – also on the go.', 'Kommunikation', [], []],
             ['Chat', null, 'Direktnachrichten und Team-Kanäle für die schnelle Abstimmung.', 'Direct messages and team channels for quick coordination.', 'Kommunikation', [], []],
             ['Zeiterfassung', 'Time Tracking', 'Kommen/Gehen buchen, Salden und Urlaubskonto einsehen.', 'Clock in and out, view balances and your leave account.', 'Personal & Verwaltung', [], []],
             ['Urlaubsantrag', 'Leave Request', 'Urlaub und Gleittage digital beantragen und genehmigen.', 'Request and approve leave and flex days digitally.', 'Personal & Verwaltung', ['Verwaltung'], []],

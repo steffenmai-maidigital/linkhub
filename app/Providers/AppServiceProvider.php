@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Http\Controllers\TestSystemController;
+use App\Models\Setting;
 use Illuminate\Pagination\Paginator;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -15,16 +17,21 @@ class AppServiceProvider extends ServiceProvider
         Paginator::defaultView('partials.pagination');
         Paginator::defaultSimpleView('partials.pagination');
 
-        // SQLite: WAL-Modus für stabilere gleichzeitige Zugriffe
-        // SQLite: WAL mode for more stable concurrent access
-        if (config('database.default') === 'sqlite') {
-            try {
-                DB::statement('PRAGMA journal_mode=WAL;');
-                DB::statement('PRAGMA busy_timeout=5000;');
-            } catch (\Throwable) {
-                // DB existiert beim ersten Start evtl. noch nicht
-                // The DB may not exist yet on the first start
-            }
+        // Feldfehler nach Standard 03: @invalid('url') im Eingabefeld, @fieldError('url')
+        // darunter; das zweite Argument hält gleiche Felder zweier Formulare auseinander
+        // Field errors per standard 03: @invalid('url') inside the input, @fieldError('url')
+        // below it; the second argument keeps equal fields of two forms apart
+        Blade::directive('invalid', fn ($e) => "<?php echo \\App\\Support\\FieldError::attributes(\$errors, $e); ?>");
+        Blade::directive('fieldError', fn ($e) => "<?php echo \\App\\Support\\FieldError::message(\$errors, $e); ?>");
+
+        // Testsystem mit eingespieltem Produktionsstand: Der Demo-Modus aus der Compose-Datei
+        // gilt nicht mehr. Sonst legte der nächste Start admin/admin über das Konto der
+        // Produktion und mischte Beispieldaten hinein.
+        // Test system holding a restored production state: demo mode from the Compose file
+        // no longer applies. Otherwise the next start would put admin/admin over the
+        // production account and mix in sample data.
+        if (config('test.enabled') && config('demo.enabled') && Setting::get(TestSystemController::MARKER)) {
+            config(['demo.enabled' => false, 'ldap.demo' => false]);
         }
     }
 }

@@ -75,11 +75,11 @@ class LegalPages
     /**
      * Klartext → sicheres HTML: Zeilen mit „# “ werden Überschriften,
      * Leerzeilen trennen Absätze, Adressen und E-Mails werden zu Links.
-     * Alles andere wird maskiert — der Admin kann kein HTML einschleusen.
+     * Alles andere wird maskiert – der Admin kann kein HTML einschleusen.
      *
      * Plain text → safe HTML: lines starting with “# ” become headings,
      * blank lines separate paragraphs, addresses and e-mails become links.
-     * Everything else is escaped — the admin cannot inject HTML.
+     * Everything else is escaped – the admin cannot inject HTML.
      */
     public static function html(string $text): string
     {
@@ -163,9 +163,9 @@ class LegalPages
     }
 
     /**
-     * Vorlage für die Datenschutzerklärung — beschreibt, was LinkHub tatsächlich verarbeitet
+     * Vorlage für die Datenschutzerklärung – beschreibt, was LinkHub tatsächlich verarbeitet
      *
-     * Template for the privacy policy — describes what LinkHub actually processes
+     * Template for the privacy policy – describes what LinkHub actually processes
      */
     public static function privacyTemplate(): string
     {
@@ -174,7 +174,7 @@ class LegalPages
         return <<<TXT
 # Datenschutzhinweise zum Applikationsportal LinkHub
 
-Diese Hinweise gelten für das Portal LinkHub der {$company}. Bitte vor der Veröffentlichung prüfen und ergänzen — Angaben in [eckigen Klammern] müssen ersetzt werden.
+Diese Hinweise gelten für das Portal LinkHub der {$company}. Bitte vor der Veröffentlichung prüfen und ergänzen – Angaben in [eckigen Klammern] müssen ersetzt werden.
 
 ## Verantwortlich
 [Name und Anschrift der Firma, vertreten durch die Geschäftsführung]
@@ -187,8 +187,8 @@ Diese Hinweise gelten für das Portal LinkHub der {$company}. Bitte vor der Ver�
 LinkHub ist die Startseite mit allen Web-Anwendungen des Unternehmens. Das Portal kann ohne Anmeldung genutzt werden.
 
 ## Welche Daten verarbeitet werden
-- Beim Besuch des Portals: keine personenbezogenen Daten außer den technisch nötigen Server-Protokollen; es wird kein Cookie zur Wiedererkennung gesetzt. Die gewählte Sprache und der Hell/Dunkel-Modus werden nur im eigenen Browser gespeichert.
-- Bei der Anmeldung zur Pflege: Benutzername, Name und Gruppenmitgliedschaften aus dem Active Directory, ein Sitzungs-Cookie. Passwörter speichert LinkHub nicht.
+- Beim Besuch des Portals: IP-Adresse, Zeitpunkt und aufgerufene Seite in den technisch nötigen Server-Protokollen. Es gibt nur technisch nötige Cookies (Sitzung, Schutz der Formulare, gewählte Sprache), keines zur Wiedererkennung. Der Hell/Dunkel-Modus bleibt im eigenen Browser gespeichert.
+- Bei der Anmeldung zur Pflege: Benutzername, Name, E-Mail-Adresse, Rechte und Zeitpunkt der letzten Anmeldung; bei Firmenkonten zusätzlich die Gruppen aus dem Verzeichnis. Passwörter von Firmenkonten speichert LinkHub nicht, Passwörter eigener Konten nur als Hash.
 - Audit-Protokoll: wer wann welche Einträge angelegt, geändert oder gelöscht hat
 
 ## Wo die Daten liegen

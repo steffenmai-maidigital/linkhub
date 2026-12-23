@@ -23,22 +23,84 @@ nicht in einen Ordner, den viele lesen können. Dasselbe gilt für den Ordner
 
 ## Update
 
-**Docker:**
-
 ```bash
 cd linkhub
-git pull                     # oder neue Dateien über den Ordner kopieren
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 docker compose logs -f app
 ```
 
-**Synology Container Manager:** die eigene `docker-compose.yml` sichern →
-Projekt stoppen → neue Dateien über die alten entpacken →
-`docker-compose.yml` zurückkopieren → **Aktion → Bereinigen und neu
-erstellen**.
+`pull` lädt das neueste Image, `up -d` startet beide Container damit neu. Die
+eigene `docker-compose.yml` bleibt dabei unverändert. Auf der Synology geht es
+auch im Container Manager: [synology.md](synology.md#update).
 
-Vor dem Update im `CHANGELOG.md` nachsehen, ob unter **Geändert** etwas zu tun
-ist (z. B. ein neuer Ordner oder eine neue Einstellung).
+Vorher im [CHANGELOG](../CHANGELOG.md) nachsehen, ob unter **Geändert** etwas zu
+tun ist, z. B. eine neue Einstellung.
+
+**Wann es etwas Neues gibt:** GitHub baut das Image bei jeder neuen Version und
+zusätzlich jeden Montag. Der Neubau am Montag ändert am Programm nichts, er bringt
+die aktuellen Patches für PHP, Debian und die PHP-Pakete. Ein Update lohnt sich
+deshalb auch ohne neue Versionsnummer, am besten einmal im Monat. Von wann das
+laufende Image ist, zeigt die Build-Nummer unter **Hilfe**.
+
+### Umstieg von einer selbst gebauten Installation
+
+Bis Version 26112001 hat jede Installation das Image selbst gebaut. Seitdem lädt
+die `docker-compose.yml` das fertige Image. Der Umstieg ist einmal nötig und
+dauert wenige Minuten. **Daten, Konten und Einstellungen bleiben erhalten:** Sie
+liegen in den Volumes `linkhub_app-data` usw., und deren Namen hängen am Namen des
+Projektordners. Deshalb im selben Ordner bleiben.
+
+1. **Sicherung anlegen**, wie unter [Sicherung](#sicherung) beschrieben.
+2. **Eigene Compose-Datei aufheben:**
+
+   ```bash
+   cd linkhub
+   cp docker-compose.yml docker-compose.alt.yml
+   ```
+
+3. **Neue Datei holen.** Sie überschreibt die bisherige:
+
+   ```bash
+   curl -fLo docker-compose.yml https://raw.githubusercontent.com/steffenmai-maidigital/linkhub/main/docker-compose.yml
+   ```
+
+   Wer mit `git clone` installiert hat, nimmt stattdessen diese Befehle. Ohne den
+   ersten bricht `git pull` ab, weil die Datei geändert ist:
+
+   ```bash
+   git checkout docker-compose.yml
+   git pull
+   ```
+
+4. **Eigene Werte übertragen.** Die Unterschiede zeigt
+   `diff docker-compose.alt.yml docker-compose.yml`. Meist sind es Port, `APP_URL`,
+   `TRUSTED_PROXIES` und die `LDAP_…`-Zeilen. Steht in der alten Datei ein
+   `APP_KEY`, muss er mit: Ohne ihn sind Servicekonto-Passwort und Zwei-Faktor-Geheimnisse
+   nicht mehr lesbar. **Nicht** übertragen: `image: linkhub:latest` und `build: .`.
+5. **Starten:**
+
+   ```bash
+   docker compose pull
+   docker compose up -d
+   ```
+
+   Docker ersetzt die beiden Container und benutzt die vorhandenen Volumes weiter.
+6. **Prüfen:** anmelden und unter **Hilfe** die Version ansehen. Verlangt LinkHub
+   ein neues Startpasswort und ist leer, heißt das Projekt anders als vorher:
+   [leere Installation nach dem Umstieg](#leere-installation-nach-dem-umstieg).
+7. **Aufräumen**, wenn alles läuft: `docker image rm linkhub:latest` löscht das selbst
+   gebaute Image. `docker-compose.alt.yml` kann Passwörter enthalten, also ebenfalls
+   löschen. Vom Projektordner werden nur noch `docker-compose.yml` und `backups`
+   gebraucht.
+
+**Im Container Manager der Synology:** Projekt stoppen, die alte
+`docker-compose.yml` in der File Station umbenennen, die neue hochladen und die
+Werte übertragen. Dann **Aktion → Bereinigen** und **Aktion → Erstellen**. Der
+Projektname bleibt derselbe.
+
+Wer beim eigenen Bau bleiben möchte, z. B. wegen eigener Änderungen:
+[docker.md](docker.md#selbst-bauen).
 
 ### Was beim Start passiert
 
@@ -46,44 +108,58 @@ Der App-Container führt bei jedem Start `php artisan app:upgrade` aus:
 
 | Schritt | Wirkung |
 |---|---|
-| Versionsabgleich | Die Version in der Datenbank wird mit der Version des Abbilds verglichen. Ist die Datenbank neuer (**Downgrade**), startet der Container nicht – es wird nichts verändert. |
+| Versionsabgleich | Die Version in der Datenbank wird mit der Version des Images verglichen. Ist die Datenbank neuer (**Downgrade**), startet der Container nicht – es wird nichts verändert. |
 | Sicherung | Vor jeder Änderung landet eine Kopie der Datenbank in `/data/backups/` (die 10 neuesten bleiben). |
 | Migrationen | Neue Tabellen und Spalten werden angelegt. |
 | Umbauten | Versionsabhängige Datenumbauten laufen genau einmal. |
 | Vermerk | Version, Build und Zeitpunkt stehen danach unter **Hilfe** und im Protokoll. |
 
+### Hinweise zu einzelnen Updates
+
+| Ab Version | Was zu tun ist |
+|---|---|
+| nach 26112001 | **Fertiges Image statt eigenem Bau:** einmal [umsteigen](#umstieg-von-einer-selbst-gebauten-installation). |
+| nach 26101802 | Lief die Datenbank vorher im Demo-Modus, bekommen die Demo-Konten neue Passwörter; das für den Administrator steht im Container-Protokoll. **Alte Protokolle löschen:** Sie können Teile von Passwörtern aus dem Verzeichnis enthalten. Befehl unter [Fehlersuche](#fehlersuche). |
+
 ### Versionen
 
-Versionsnummern folgen dem Schema **JJMMTTNN**: Datum plus laufende Nummer
-des Tages (`26101701` = erste Version am 17.10.2026). Jeder Bau heißt
-`linkhub:latest`, veröffentlichte Versionen tragen zusätzlich ihre Nummer.
-Vorhandene Abbilder zeigt:
+Versionsnummern folgen dem Schema **JJMMTTNN**: Datum plus laufende Nummer des
+Tages (`26112001` = erste Version am 20.11.2026). Auf ghcr.io gibt es jedes Image
+unter seiner Nummer; `latest` ist immer die neueste Version.
+
+Wer selbst bestimmen will, wann eine neue Version kommt, trägt bei **beiden**
+Diensten die Nummer statt `latest` ein, z. B. `ghcr.io/steffenmai-maidigital/linkhub:26112001`.
+Die Patches vom Montag gibt es nur für die neueste Version, unter `latest` und
+unter ihrer Nummer.
+
+Welche Images auf dem Rechner liegen, zeigt:
 
 ```bash
-docker image ls linkhub
+docker image ls ghcr.io/steffenmai-maidigital/linkhub
 ```
 
 ### Zurück zu einer älteren Version
 
 Weil LinkHub kein Downgrade zulässt, braucht der Rückweg auch die Datenbank von
-vorher:
+vor dem Update.
 
 1. Container stoppen: `docker compose down`
-2. Die Sicherung von vor dem Update suchen und zurückspielen:
+2. Die Sicherung von vor dem Update suchen und zurückspielen. Ihr Name nennt die
+   alte Version und den Zeitpunkt, z. B. `backup_v26112001_…`:
 
    ```bash
-   docker run --rm -v linkhub_app-data:/data alpine ls -1 /data/backups
+   docker run --rm -v linkhub_app-data:/data alpine ls -1t /data/backups
    docker run --rm -v linkhub_app-data:/data alpine sh -c \
      'cp /data/backups/DATEI.sqlite /data/linkhub.sqlite && rm -f /data/linkhub.sqlite-wal /data/linkhub.sqlite-shm'
    ```
 
-3. In der `docker-compose.yml` bei **beiden** Diensten `build: .`
-   auskommentieren (`# build: .`) und bei `image:` die alte Nummer eintragen,
-   z. B. `image: linkhub:26101701`.
-4. `docker compose up -d`
+3. In der `docker-compose.yml` bei **beiden** Diensten statt `latest` die alte
+   Nummer eintragen, z. B. `image: ghcr.io/steffenmai-maidigital/linkhub:26112001`.
+4. `docker compose up -d`. Fehlt das alte Image auf dem Rechner, lädt Docker es
+   von ghcr.io.
 
-Alte Abbilder deshalb nicht vorschnell löschen (`docker image prune -a`
-entfernt sie).
+Was seit dem Update eingegeben wurde, fehlt danach. Ältere Versionen bekommen
+keine Patches mehr; der Rückweg ist nur eine Zwischenlösung.
 
 ## Sicherung
 
@@ -156,12 +232,19 @@ Einstellungen prüfen.
 
 `docker-compose.test.yml` startet eine vollständig getrennte zweite Instanz
 auf Port **7281** – mit eigenen Volumes, eigenem Ordner `backups-test` und
-eigenem Abbild `linkhub:test`. Die Produktion wird dabei nicht berührt.
+eigenen Containern. Die Produktion wird dabei nicht berührt.
+
+Im Ordner der Produktion:
 
 ```bash
+curl -fLO https://raw.githubusercontent.com/steffenmai-maidigital/linkhub/main/docker-compose.test.yml
 mkdir -p backups-test
-docker compose -p linkhub-test -f docker-compose.test.yml up -d --build
+docker compose -p linkhub-test -f docker-compose.test.yml up -d
 ```
+
+Aktualisiert wird es wie die Produktion, mit `pull` vor `up -d`. Wer in der
+Produktion eine feste Versionsnummer einträgt und im Testsystem `latest` lässt,
+probiert jede neue Version zuerst hier aus.
 
 Synology: `docker-compose.test.yml` als eigenes Projekt `linkhub-test` im
 selben Ordner anlegen.
@@ -169,12 +252,25 @@ selben Ordner anlegen.
 Das Testsystem zeigt oben ein rotes Banner **TESTSYSTEM**. Der Sicherungsordner
 der Produktion ist dort nur lesend eingebunden: Unter **Einstellungen →
 Testsystem** spielt der Administrator den letzten Produktionsstand per Klick
-ein; die Prüfsumme wird vorher geprüft. Danach gelten die Konten der
-Produktion: LinkHub meldet ab, die Anmeldung läuft mit einem Konto der
-Produktion. Aus der Sicherung liest das Testsystem nur die Datenbank, den
-App-Schlüssel der Produktion übernimmt es nicht. Verschlüsselte Angaben der
-Produktion (Servicekonto-Passwort, Zwei-Faktor) sind im Testsystem deshalb
-nicht lesbar.
+ein; die Prüfsumme wird vorher geprüft. Übernommen werden Datenbank und
+Firmenlogo, nicht der App-Schlüssel. Danach ist im Testsystem anders:
+
+| Was | Nach dem Einspielen |
+|---|---|
+| Anmeldung | Alle Sitzungen enden. Es gelten die Konten der Produktion; ein Demo-Modus aus der Compose-Datei ist abgeschaltet und bleibt es auch nach einem Neustart. |
+| Zwei-Faktor | Für alle Konten zurückgesetzt, weil die Geheimnisse mit dem Schlüssel der Produktion verschlüsselt sind. Es genügt das Passwort; ist Zwei-Faktor Pflicht, wird er neu eingerichtet. |
+| Servicekonto | Das Passwort ist entfernt. Verzeichniskonten kommen erst wieder hinein, wenn es unter **Einstellungen → Anmeldung** neu eingetragen ist. |
+
+Hat die Produktion kein eigenes Administrator-Konto, legt der Notzugang im
+Testsystem eines an:
+
+```bash
+docker exec linkhub-test php artisan linkhub:admin-password
+```
+
+Stammt die Sicherung aus einer neueren Version als das Testsystem, wird nichts
+ersetzt: erst das Testsystem aktualisieren. Zurück zu den Demo-Daten führt nur
+`FRESH_DB: "1"` (löscht die Datenbank des Testsystems).
 
 ## Notfälle
 
@@ -215,6 +311,8 @@ aufheben:
 docker exec linkhub php artisan cache:clear
 ```
 
+Bei eigenen Konten hebt auch ein neues Passwort unter **Benutzer** die Sperre auf.
+
 ### Seite ohne Gestaltung oder „Zu viele Weiterleitungen“
 
 Siehe [reverse-proxy.md](reverse-proxy.md#häufige-fehler).
@@ -222,9 +320,40 @@ Siehe [reverse-proxy.md](reverse-proxy.md#häufige-fehler).
 ### Fehlersuche
 
 - Container-Protokoll: `docker compose logs -f app` (Synology: **Projekt → Protokoll**)
-- Laravel-Protokoll: `docker exec linkhub tail -n 100 storage/logs/laravel.log`
+- Laravel-Protokoll: `docker exec linkhub sh -c 'tail -n 100 storage/logs/laravel-*.log'`
+  (eine Datei je Tag, 30 Tage lang)
 - Für eine genaue Fehlermeldung im Browser kurz `APP_DEBUG: "true"` setzen,
   neu starten und danach **unbedingt** wieder `"false"` setzen.
+- Alte Protokolle löschen:
+
+  ```bash
+  docker exec linkhub sh -c 'rm -f storage/logs/laravel*.log'
+  ```
+
+  Das ist einmal nach dem Update von 26101802 oder älter ratsam. Bis dahin konnte
+  der Anfang eines Verzeichnis-Passworts im Protokoll stehen, wenn das Verzeichnis
+  bei der Anmeldung nicht erreichbar war. Kopien des Volumes
+  `linkhub_app-storage` ebenfalls löschen.
+
+### Leere Installation nach dem Umstieg
+
+Die Daten sind nicht weg, LinkHub benutzt nur andere Volumes. Der Projektname
+kommt vom Ordnernamen; er war vorher ein anderer, z. B. `linkhub-main`. Den alten
+Namen zeigt:
+
+```bash
+docker volume ls | grep app-data
+```
+
+Mit dem Teil vor `_app-data` als Projektnamen neu starten:
+
+```bash
+docker compose down
+docker compose -p linkhub-main up -d
+```
+
+Damit das so bleibt, in der `docker-compose.yml` vor `services:` die Zeile
+`name: linkhub-main` ergänzen. Danach genügt wieder `docker compose up -d`.
 
 ### Alles zurücksetzen
 

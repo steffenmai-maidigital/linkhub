@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Application;
 use App\Models\Area;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /**
  * Öffentliches Portal: Applikationen mit Filterung über
@@ -21,16 +22,18 @@ class HomeController extends Controller
     {
         $areas = Area::where('active', true)
             ->with(['departments' => fn ($q) => $q->where('active', true)])
-            ->orderBy('sort_order')->orderBy('name')
+            ->orderBy('sort_order')->byName()
             ->get();
 
         $activeArea = null;
         $activeDept = null;
 
-        if ($slug = $request->query('area', $request->query('bereich'))) {
+        $slug = $request->query('area', $request->query('bereich'));
+        $deptSlug = $request->query('department', $request->query('abteilung'));
+        if (filled($slug)) {
             $activeArea = $areas->firstWhere('slug', $slug);
         }
-        if ($activeArea && ($deptSlug = $request->query('department', $request->query('abteilung')))) {
+        if ($activeArea && filled($deptSlug)) {
             $activeDept = $activeArea->departments->firstWhere('slug', $deptSlug);
         }
 
@@ -53,7 +56,7 @@ class HomeController extends Controller
             });
         }
 
-        $applications = $query->orderBy('sort_order')->orderBy('name')->get();
+        $applications = $query->orderBy('sort_order')->byName()->get();
 
         // Anzeige nach Kategorie gruppieren; Einträge ohne Kategorie ans Ende
         // Group the display by category; entries without a category go last
@@ -61,7 +64,7 @@ class HomeController extends Controller
             ->groupBy(fn (Application $app) => $app->category_id ?? 0)
             ->map(fn ($apps) => ['category' => $apps->first()->category, 'apps' => $apps])
             ->sortBy(fn ($group) => $group['category']
-                ? [0, $group['category']->sort_order, $group['category']->name]
+                ? [0, $group['category']->sort_order, mb_strtolower(Str::ascii($group['category']->displayName(), 'de'))]
                 : [1, PHP_INT_MAX, ''])
             ->values();
 
@@ -74,6 +77,13 @@ class HomeController extends Controller
             // Leerer Zustand: gar nichts gepflegt oder nur diese Auswahl leer?
             // Empty state: nothing maintained at all or only this selection empty?
             'filtered'   => (bool) $activeArea,
+            // Lesezeichen auf einen umbenannten, ausgeschalteten oder gelöschten Filter: sagen, statt still mehr zu zeigen
+            // Bookmark to a renamed, switched-off or deleted filter: say so instead of silently showing more
+            'missing'    => match (true) {
+                filled($slug) && ! $activeArea     => __('Den Bereich aus diesem Link gibt es nicht mehr. Gezeigt werden alle Applikationen.'),
+                filled($deptSlug) && ! $activeDept => __('Die Abteilung aus diesem Link gibt es nicht mehr. Gezeigt wird der ganze Bereich.'),
+                default                            => null,
+            },
         ]);
     }
 }

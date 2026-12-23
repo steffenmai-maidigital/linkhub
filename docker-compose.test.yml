@@ -27,10 +27,9 @@
 # with this file; create the folder backups-test/ in File Station beforehand.
 services:
   app:
-    # Eigenes Abbild, damit ein Testbau nie linkhub:latest der Produktion ersetzt
-    # Own image, so a test build never replaces the production linkhub:latest
-    image: linkhub:test
-    build: .
+    # Dasselbe fertige Image wie die Produktion; für den Test einer anderen Version hier die Nummer eintragen
+    # The same ready-made image as production; to test another version, enter its number here
+    image: ghcr.io/steffenmai-maidigital/linkhub:latest
     container_name: linkhub-test
     ports:
       - "7281:80"
@@ -46,6 +45,9 @@ services:
       # Reverse proxies whose details (real IP, HTTPS) are trusted.
       # Default: internal networks only. "*" = trust all (not recommended).
       TRUSTED_PROXIES: "127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,::1,fc00::/7"
+      # Zeitzone für Uhrzeiten und nächtliche Aufgaben
+      # Time zone for times and nightly tasks
+      APP_TIMEZONE: "Europe/Berlin"
       # Bei Problemen kurzzeitig auf "true" stellen, dann zeigt die Seite
       # die genaue Fehlermeldung statt "Server Error" (danach zurückstellen!)
       # If there are problems, briefly set to "true"; the page then shows
@@ -70,8 +72,7 @@ services:
     restart: unless-stopped
 
   scheduler:
-    image: linkhub:test
-    build: .
+    image: ghcr.io/steffenmai-maidigital/linkhub:latest
     container_name: linkhub-test-scheduler
     command: ["php", "artisan", "schedule:work"]
     environment:

@@ -1,16 +1,45 @@
-# 🔗 LinkHub — Community Edition
+<img src="public/img/linkhub.svg" alt="" width="72" height="72">
 
-**Freies, selbst gehostetes Link- und Applikationsportal mit AD-Login.**
-LinkHub ist die zentrale Startseite für alle Web-Anwendungen eines
-Unternehmens: Mitarbeiter finden ihre Anwendungen samt Kurzbeschreibung und
-Handbuch-Link, gefiltert nach Bereichen und Abteilungen — ohne Anmeldung.
-Gepflegt wird nach dem Login durch Manager und Administratoren. Die
-*Community Edition* ist die vollständige Open-Source-Fassung (AGPL-3.0); alle
-Daten liegen in einer SQLite-Datei auf dem eigenen Server.
+# LinkHub – Community Edition
 
-*English version: [README.en.md](README.en.md)*
+**Deutsch** · [English](README.en.md)
 
----
+[![Aktuelle Version](https://img.shields.io/github/v/release/steffenmai-maidigital/linkhub?label=Version&color=2b6cb0)](https://github.com/steffenmai-maidigital/linkhub/releases/latest)
+[![Lizenz: AGPL-3.0-or-later](https://img.shields.io/badge/Lizenz-AGPL--3.0--or--later-2b6cb0)](LICENSE)
+[![Docker: amd64, arm64](https://img.shields.io/badge/Docker-amd64%20%C2%B7%20arm64-2b6cb0)](https://github.com/steffenmai-maidigital/linkhub/pkgs/container/linkhub)
+
+**Die Startseite für alle Web-Anwendungen eines Unternehmens, gepflegt statt gewachsen.**
+
+- **Für Mitarbeiter:** eine Seite mit allen Anwendungen, Kurzbeschreibung und Anleitung. Suche und Filter nach Bereich
+  und Abteilung, ohne Anmeldung.
+- **Für die Pflege:** Manager ändern Einträge im Browser. Jede Änderung steht im Audit-Log mit SHA-256-Hash-Kette.
+- **Für die IT:** ein Docker-Image mit SQLite, nächtliche Sicherung und auf Wunsch ein getrenntes Testsystem. Anmeldung
+  mit eigenen Konten, zusätzlich über Active Directory oder LDAP möglich.
+
+![Das Portal von LinkHub: Anwendungen als Kacheln, nach Kategorien geordnet, darüber Suche und Filter](docs/images/linkhub-portal-de.webp)
+
+Weitere Bilder: [www.mai-digital.de/linkhub.html](https://www.mai-digital.de/linkhub.html)
+
+## In zwei Minuten ausprobieren
+
+Voraussetzung ist Docker. Der Befehl lädt das fertige Image (gut 200 MB) und startet es mit zwölf Beispielanwendungen:
+
+```bash
+docker run --rm --name linkhub-demo -p 127.0.0.1:7280:80 -e DEMO_MODE=true ghcr.io/steffenmai-maidigital/linkhub:latest
+```
+
+Dann <http://localhost:7280> öffnen. Zum Pflegen oben rechts als `manager` / `manager` oder `admin` / `admin` anmelden.
+`Strg + C` beendet die Demo und löscht ihre Daten.
+
+Dauerhaft betreiben: siehe [Schnellstart](#schnellstart). Alle Anleitungen: [Anleitungen](#anleitungen).
+
+## Gut zu wissen
+
+- Wer das Portal erreicht, sieht alle Einträge. Bereiche und Abteilungen sind Filter, kein Zugriffsschutz; vertrauliche
+  Adressen gehören nicht hinein.
+- LinkHub meldet niemanden in den verlinkten Anwendungen an (kein Single Sign-on).
+- Es gibt kein Hosting-Angebot; LinkHub läuft im eigenen Netz.
+- Korrekturen gibt es für die neueste Version. Neue Versionen meldet GitHub per E-Mail: **Watch → Custom → Releases**.
 
 ## Warum?
 
@@ -31,13 +60,13 @@ welche Anwendung liegt. LinkHub macht daraus ein gepflegtes Portal:
 
 | Bereich | Was geht |
 |---|---|
-| Portal | Kacheln mit Monogramm, Kurzbeschreibung, „Öffnen“ und optionalem Handbuch-Link; Suche; hell und dunkel |
+| Portal | Kacheln mit farbigem Kürzel und Kurzbeschreibung, ein Klick öffnet die Anwendung, das Buch-Symbol ihre Anleitung; Suche ganz oben, die Eingabetaste öffnet den ersten Treffer; hell und dunkel; druckbar als Aushang |
 | Filter | Bereiche als Reiter, darunter die Abteilungen des Bereichs; „Alle“ zeigt den ganzen Katalog |
 | Sichtbarkeit | Anwendungen gehören zu Bereichen und/oder Abteilungen; ohne Zuordnung nur unter „Alle“ |
 | Kategorien | Abschnitte auf der Startseite (z. B. „Kommunikation“); ohne Kategorie unter „Weitere“ |
 | Pflege | Anwendungen per Formular; Bereiche, Abteilungen und Kategorien mit Inline-Bearbeitung |
 | Sprachen | Oberfläche Deutsch/Englisch mit Umschalter; optionale englische Namen und Beschreibungen für alle Inhalte |
-| Gestaltung | Firmenname (ersetzt „LinkHub“ im Header), Logo, Header-, Akzent- und Footer-Farbe, Footer-Text; Glas-Design, hell und dunkel |
+| Gestaltung | Firmenname (ersetzt „LinkHub“ im Header), Logo, Header-, Akzent- und Footer-Farbe, Footer-Text; Schrift und Links bleiben auf jeder gewählten Farbe lesbar, hell und dunkel |
 | Impressum und Datenschutz | einzeln einschaltbar, als eigener Text oder Link auf die Firmen-Homepage; ohne Anmeldung erreichbar, mit Vorlage für die Datenschutzhinweise |
 | Audit | jede Eingabe, Änderung und Löschung sowie An- und Abmeldungen (spatie/activitylog) mit Hash-Kette und Prüf-Knopf |
 | Backup | nächtlich um 01:30 Uhr, Aufbewahrung einstellbar (mindestens 4 Tage); „Jetzt sichern“ mit Prüfsummendatei, wird nie automatisch gelöscht; jede Sicherung enthält Datenbank, Logo und App-Schlüssel und bleibt auf dem Server (kein Download im Browser) |
@@ -73,19 +102,39 @@ Verzeichniskonten entstehen automatisch beim ersten Login.
 
 ## Schnellstart
 
-Voraussetzung ist Docker mit Compose.
+Voraussetzung ist Docker mit Compose. Eine Datei genügt, das Programm steckt im
+fertigen Image:
 
 ```bash
-git clone https://github.com/steffenmai-maidigital/linkhub.git
-cd linkhub
-mkdir -p backups
-docker compose up -d --build
+mkdir -p linkhub/backups && cd linkhub
+curl -fLO https://raw.githubusercontent.com/steffenmai-maidigital/linkhub/main/docker-compose.yml
+docker compose up -d --wait
+docker compose logs app | grep -A1 "Erstes Admin"
 ```
 
-Danach ist LinkHub unter <http://localhost:7280> erreichbar, im
-Normalbetrieb (siehe unten). Zum Ausprobieren gibt es den **Demo-Modus** mit
-Beispieldaten: in `docker-compose.yml` `DEMO_MODE: "true"` setzen, Anmeldung
-oben rechts mit `admin` / `admin` oder `manager` / `manager`.
+Danach ist LinkHub unter <http://localhost:7280> erreichbar. Die letzte Zeile zeigt
+das zufällig erzeugte Startpasswort für `admin`; es muss bei der ersten Anmeldung
+geändert werden. Wer lieber ein eigenes festlegt, trägt es vor dem ersten Start als
+`ADMIN_PASSWORD` in die `docker-compose.yml` ein. Dort stehen auch Port und Adresse.
+
+**Update:** `docker compose pull && docker compose up -d`. GitHub baut das Image jeden
+Montag mit aktuellen Patches neu, deshalb lohnt es sich auch ohne neue Versionsnummer.
+Mehr in der Anleitung [Betrieb](installation/betrieb.md).
+
+**Bisher selbst gebaut?** Bis Version 26112001 war das der übliche Weg. Die Daten bleiben beim
+[Umstieg auf das fertige Image](installation/betrieb.md#umstieg-von-einer-selbst-gebauten-installation)
+erhalten.
+
+**Nur ausprobieren:** Dieser Befehl startet eine Demo auf dem eigenen Rechner. Beim
+Beenden mit **Strg+C** gehen ihre Daten verloren.
+
+```bash
+docker run --rm -p 127.0.0.1:7280:80 -e DEMO_MODE=true ghcr.io/steffenmai-maidigital/linkhub:latest
+```
+
+Das Portal ist ohne Anmeldung offen. Zum Pflegen oben rechts als `admin` / `admin` oder
+`manager` / `manager` anmelden. Mit Compose geht es genauso: `DEMO_MODE: "true"` in der
+`docker-compose.yml`.
 
 ### Normalbetrieb
 
@@ -124,13 +173,14 @@ Hinter einem Reverse Proxy `APP_URL` auf die öffentliche Adresse setzen
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `DEMO_MODE` | true (Compose) | Demo-Konten und Beispieldaten, kein Verzeichnis |
+| `DEMO_MODE` | false | `true` = Demo-Konten und Beispieldaten, kein Verzeichnis; nur zum Ausprobieren |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | admin / *(leer = zufällig, steht im Protokoll)* | erster Administrator als eigenes Konto, nur beim allerersten Start |
 | `TEST_MODE` | false | kennzeichnet die Instanz als „TESTSYSTEM“ |
 | `APP_NAME` | LinkHub | Name der Anwendung (der Firmenname aus den Einstellungen ersetzt ihn im Header) |
 | `APP_URL` | http://localhost:7280 | öffentliche Adresse |
 | `APP_KEY` | *(leer = beim ersten Start erzeugt, liegt in `/data/.app_key`)* | nur setzen, wenn ein bestimmter Schlüssel gelten soll |
 | `TRUSTED_PROXIES` | interne Netze | Reverse Proxys, deren `X-Forwarded-*`-Angaben geglaubt werden; `*` = allen (nicht empfohlen) |
+| `APP_TIMEZONE` | Europe/Berlin | Zeitzone für Uhrzeiten und nächtliche Aufgaben; bei beiden Diensten gleich |
 | `SOURCE_URL` | *(leer)* | Link zum Quellcode in der Fußzeile; bei eigenen Änderungen auf das eigene Repo setzen (AGPL) |
 | `GITHUB_URL`, `PROJECT_URL` | GitHub-Projekt, www.mai-digital.de | Links unter **Hilfe** und in der Fußzeile |
 | `APP_DEBUG` | false | zeigt Fehlermeldungen im Browser — nur kurzzeitig zur Fehlersuche |
@@ -164,10 +214,12 @@ Wiederherstellen und Umziehen: siehe [installation/betrieb.md](installation/betr
 ### Testsystem
 
 `docker-compose.test.yml` startet eine vollständig getrennte zweite Instanz
-auf Port 7281 (eigene Volumes, eigener Ordner `backups-test`, eigenes Abbild
-`linkhub:test`) mit unübersehbarem TESTSYSTEM-Banner. Der Backup-Ordner der
+auf Port 7281 (eigene Volumes, eigener Ordner `backups-test`) mit unübersehbarem
+TESTSYSTEM-Banner. Der Backup-Ordner der
 Produktion ist dort nur lesend eingebunden; unter **Einstellungen →
 Testsystem** lässt sich der letzte Produktionsstand per Klick einspielen.
+Danach gelten die Konten der Produktion ohne Zwei-Faktor, der Demo-Modus endet
+(Einzelheiten: [installation/betrieb.md](installation/betrieb.md#testsystem)).
 
 ### Editionen und Lizenz
 
@@ -187,25 +239,30 @@ Admins tragen sie unter **Einstellungen → Lizenz** ein (Lizenznehmer und
 | 10–15 | Support-Ende als `JJMMTT` | `270731` |
 | 16–20 | Lizenzanzahl (5 Ziffern, `99999` = unlimitiert) | `00500` |
 
-## Versionen und Docker-Abbilder
+## Versionen und Docker-Images
 
 Versionsnummern folgen dem Schema **JJMMTTNN**: Datum plus laufende Nummer
 des Tages. `26101701` ist die erste Version am 17.10.2026. Ältere Stände
 trugen Nummern nach MAJOR.MINOR.PATCH (bis 2.1.3, siehe [CHANGELOG](CHANGELOG.md)).
 
-Jeder Bau erzeugt das Docker-Abbild **`linkhub:latest`**. Eine veröffentlichte
-Version bekommt zusätzlich ihre Nummer als Tag, z. B. **`linkhub:26101701`**.
-Für jede Version baut GitHub das Abbild außerdem für Intel/AMD und ARM und legt
-es als `ghcr.io/steffenmai-maidigital/linkhub:<version>` und `:latest` in die
-Paketablage.
+Das Image gibt es für Intel/AMD und ARM:
 
-Neue Versionen veröffentlichen die Betreuer; was sich in jeder Version ändert,
-steht im [CHANGELOG](CHANGELOG.md).
+| Name | Inhalt |
+|---|---|
+| `ghcr.io/steffenmai-maidigital/linkhub:latest` | die neueste Version |
+| `ghcr.io/steffenmai-maidigital/linkhub:<version>` | eine bestimmte Version, z. B. `:26112001` |
+
+GitHub baut die neueste Version jeden Montag neu, damit aktuelle Patches für PHP,
+Debian und die PHP-Pakete hineinkommen. Am Programm ändert der Neubau nichts. Wie
+man eine Version festhält oder zurückgeht, steht unter
+[Betrieb](installation/betrieb.md#versionen), wie man ein Image prüft, in der
+[SECURITY.md](SECURITY.md#image-prüfen). Was sich in jeder Version ändert, steht im
+[CHANGELOG](CHANGELOG.md).
 
 ## Entwicklung
 
 ```bash
-docker build -t linkhub:dev .
+docker build --pull -t linkhub:dev .
 docker run --rm -p 7280:80 -e DEMO_MODE=true -e APP_DEBUG=true linkhub:dev
 ```
 
@@ -254,3 +311,10 @@ Siehe [CONTRIBUTING.md](CONTRIBUTING.md). Sicherheitslücken bitte nicht
 LinkHub darf frei genutzt, verändert und weitergegeben werden. Wer eine
 **veränderte** Fassung als Webdienst für andere betreibt, muss deren Nutzern den
 Quellcode dieser Fassung anbieten.
+
+**Fremde Bestandteile** stehen mit ihren Lizenzen in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), darunter die Schrift
+[Inter](https://github.com/rsms/inter) © The Inter Project Authors,
+[SIL OFL 1.1](https://openfontlicense.org).
+
+© 2026 Steffen Mai

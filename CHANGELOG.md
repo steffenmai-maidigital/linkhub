@@ -3,10 +3,92 @@
 Format angelehnt an „Keep a Changelog“. Versionsnummern im Schema
 **JJMMTTNN**: Datum plus laufende Nummer des Tages (26101701 = erste
 Version am 17.10.2026). Neue Einträge kommen unter „Unveröffentlicht“;
-`tools/release.sh` macht daraus die nächste Version. Ältere Stände
+bei der Veröffentlichung wird daraus die nächste Version. Ältere Stände
 tragen Nummern nach MAJOR.MINOR.PATCH.
 
 ## [Unveröffentlicht]
+
+## [26122301] — 2026-12-23
+
+**Vor dem Update lesen:**
+
+- **LinkHub kommt jetzt als fertiges Image.** Bisher hat jede Installation das Image selbst gebaut. Wer schon eine hat, steigt **einmal** um: eigene `docker-compose.yml` sichern, die neue Datei holen, eigene Werte übertragen, `docker compose pull && docker compose up -d`. Daten, Konten und Einstellungen bleiben, solange der Projektordner seinen Namen behält. Ein `APP_KEY` aus der alten Datei muss mit. Schritt für Schritt: `installation/betrieb.md`, „Umstieg von einer selbst gebauten Installation“. **`git pull` bricht ohne diese Schritte ab**, wenn die `docker-compose.yml` angepasst ist.
+- **Uhrzeiten** gelten ab dem Update in der Zeitzone `Europe/Berlin` (einstellbar mit `APP_TIMEZONE`), bisher waren sie in UTC. Alte Einträge im Audit-Log bleiben, wie sie sind. Die nächtliche Sicherung läuft jetzt um 01:30 Uhr deutscher Zeit.
+
+### Neu
+
+- **Fertiges Image als Normalfall:** Für eine Installation genügt die Datei `docker-compose.yml`. Der erste Start lädt das Image (gut 200 MB) von `ghcr.io`, statt es minutenlang zu bauen. Updates kommen mit `docker compose pull && docker compose up -d`; die eigene Compose-Datei bleibt dabei unverändert.
+- **Jeden Montag aktuelle Patches:** GitHub baut das Image der neuesten Version wöchentlich neu, mit den Patches für PHP, Debian und die PHP-Pakete. Ein Update lohnt sich deshalb auch ohne neue Versionsnummer.
+- **Image prüfbar:** Am Image hängen Stückliste (SBOM) und Herkunftsnachweis. Wie man sie ansieht, steht in `SECURITY.md`.
+- **Selbst bauen** geht weiter, mit `docker-compose.build.yml`. Anleitung: `installation/docker.md`, „Selbst bauen“.
+- **Zustand auf einen Blick:** `docker ps` und die Oberfläche von DSM zeigen, ob die Anwendung antwortet (Zustandsprüfung in `docker-compose.yml`).
+
+### Geändert
+
+- **Neue Gestaltung, zuerst für das Portal:** Die Suche steht ganz oben und am Rechner ist der Cursor schon darin. Der beste Treffer ist markiert, die Eingabetaste öffnet ihn; „urlaub“ zeigt den Urlaubsantrag vor der Zeiterfassung. Ein Klick irgendwo auf die Kachel öffnet die Anwendung, das Buch-Symbol die Anleitung. Jede Kachel trägt ein kräftiges farbiges Kürzel, die Kategorie steht einmal am linken Rand statt auf jeder Kachel. Bei 1440 × 900 Bildpunkten sind damit zwölf statt fünf Kacheln ohne Scrollen zu sehen.
+- **Kopfzeile:** Am Telefon eine Zeile mit **Menü** statt bis zu vier Zeilen. Benutzer, Einstellungen und Audit-Log stehen unter **Verwaltung**, Konto, Hilfe und Abmelden hinter dem eigenen Namen.
+- **Pflegen ohne Fehlklick:** „Löschen“ ist in Listen nur noch Text und wird erst bei Berührung rot. In der Struktur stehen Deutsch und Englisch nebeneinander, die letzte Zeile legt an, und „Speichern“ wird farbig, sobald etwas geändert ist. Die Einstellungen haben eine Sprungliste, ihr Speichern-Knopf bleibt im Bild.
+- **Audit-Log lesbar:** Statt Rohdaten stehen dort die geänderten Felder mit altem und neuem Wert; die Rohdaten öffnet ein Klick.
+- **Eigene Schrift und Symbole:** LinkHub liefert die Schrift Inter mit und zeichnet seine Symbole selbst, beides vom eigenen Server. Neue Produktfarbe ist Petrol. Wer in den Einstellungen Farben gespeichert hat, behält sie.
+- **Drucken:** Das Portal lässt sich als Aushang drucken, mit der Adresse zu jeder Anwendung.
+- `docker-compose.yml` lädt `ghcr.io/steffenmai-maidigital/linkhub:latest`; `build: .` ist entfallen. Wer Updates selbst bestimmen will, trägt bei beiden Diensten eine Versionsnummer ein.
+- **Zurück zu einer älteren Version:** Statt eines selbst gebauten Images trägt man die alte Nummer ein, Docker lädt sie von `ghcr.io`. Die Datenbank von vor dem Update gehört weiter dazu.
+- **Testsystem nach dem Einspielen:** Es übernimmt jetzt auch das Firmenlogo und setzt zurück, was es ohne den App-Schlüssel der Produktion nicht lesen kann: die Zwei-Faktor-Anmeldung aller Konten und das Passwort des Servicekontos. Die Anmeldeseite sagt das. Vorher endete die Anmeldung solcher Konten mit Fehler 500. Eine Sicherung aus einer neueren Version als das Testsystem wird abgelehnt, bevor etwas ersetzt ist; vorher startete der Container danach nicht mehr.
+- **Audit-Log sagt, was sich geändert hat:** Geänderte Einstellungen und Konten stehen mit altem und neuem Wert dabei, zum Beispiel wer Administrator geworden ist (Passwörter nie, nur dass sie neu sind). Auch die Zuordnung einer Applikation zu Bereichen und Abteilungen wird protokolliert, ebenso jede Abteilung, die mit ihrem Bereich gelöscht wird. Module und Aktionen erscheinen in der gewählten Sprache statt halb englisch.
+- **Alphabetisch heißt alphabetisch:** Portal, Listen und Auswahlfelder sortieren ohne Rücksicht auf Groß- und Kleinschreibung und Umlaute. „eRechnung“ und „Ärzteportal“ standen bisher hinter „Zeiterfassung“. In der englischen Oberfläche zählt der englische Name.
+- **Sprache:** Es gilt die bevorzugte Sprache des Browsers; bisher bekam jeder die deutsche Fassung, dessen Browser Deutsch irgendwo nannte, auch bei `en-DE`. Die eigene Wahl merkt sich ein Cookie und überdauert damit die Sitzung.
+- **Telefon und Tablet:** Applikationen, Benutzer, Struktur und Audit-Log erscheinen unter 640 px als Karten mit Beschriftung links und Knöpfen über die volle Breite; auf dem Tablet passen die Tabellen ohne seitliches Schieben. Das Menü bricht um, statt Einträge am Rand zu verstecken, und die Kopfzeile scrollt am Telefon mit.
+- **Barrierefreiheit:** Die Live-Suche nennt die Trefferzahl sichtbar und für Vorlesehilfen. Knöpfe und Links in Listen und auf Kacheln nennen ihren Eintrag, Fehler stehen am Feld, das Menü hat genug Kontrast.
+- Lesezeichen auf einen umbenannten, ausgeschalteten oder gelöschten Bereich: Das Portal sagt, dass es den Filter nicht mehr gibt, statt kommentarlos alles zu zeigen. Der Filter-Link in der Struktur ist jetzt eine vollständige, anklickbare Adresse.
+- Wer schon angemeldet ist, kommt von `/login` direkt zum Portal.
+- Protokolldateien bleiben 30 statt 14 Tage; so weit reicht auch „Letzte Fehler“ in der Hilfe.
+
+### Entfernt
+
+- Ungenutzte Gestaltungsregeln und englische Texte aus dem Schwesterprojekt CrewGate.
+- Emoji-Grafiken (Twemoji) und das Skript `symbols.js`, das sie einsetzte.
+
+### Behoben
+
+- **Uhrzeiten eine bzw. zwei Stunden zu früh:** `APP_TIMEZONE` hatte keine Wirkung, Audit-Log, Sicherungen und Zeitplan rechneten in UTC.
+- Der Zeitplan-Container stoppt sauber. Bisher wartete Docker 10 Sekunden und beendete ihn dann hart, auch mitten in einer Sicherung.
+- **Fehlalarm im Audit-Log:** Entstanden zwei Einträge im selben Augenblick, meldete „Hash-Kette prüfen“ eine Manipulation. Neue Einträge werden jetzt nacheinander verkettet; ältere mit gemeinsamem Vorgänger erkennt die Prüfung und nennt sie eigens. Eine echte Verletzung erscheint rot statt in der grünen Erfolgsmeldung.
+- **Einstellungen speichern bei stummem Verzeichnis:** Antwortete der Verzeichnis-Server nicht, blieb die Datenbank bis zu 20 Sekunden gesperrt, und Anmeldungen anderer endeten mit Fehler 500.
+- Formulare nach einem Fehler: Abgewählte Kästchen („Aktiv“, Bereiche, Rechte, „Zertifikat prüfen“) waren wieder angehakt, und Eingaben aus „Konto bearbeiten“ standen auch in „Eigenes Konto anlegen“. In der Struktur gingen die Eingaben verloren.
+- „Jetzt zusätzliches Backup erstellen“: Zwei Klicks in derselben Sekunde und ein nicht beschreibbarer Ordner endeten mit Fehler 500. Eine unvollständige Sicherung bleibt nicht mehr liegen, und das nächtliche Aufräumen löscht nur noch eigene Dateien aus dem Ordner `backups`.
+- **Helle Firmenfarben:** Auf Gelb, Orange oder Hellgrün war die weiße Schrift in Kopfzeile, Knöpfen und Footer kaum zu lesen (Gelb 1,4 : 1). LinkHub wählt jetzt helle oder dunkle Schrift nach der Farbe und dunkelt Links so weit ab, dass sie lesbar bleiben.
+- Kürzel wie „SS“, die sich aus Namen wie „SAP S/4HANA“ ergaben, kommen nicht mehr vor.
+- Browser fragten vergeblich nach `/favicon.ico`; dazu gibt es jetzt ein Symbol für den Startbildschirm von iPhone und iPad.
+- Fehlerseiten: Der Knopf „Zurück“ war im hellen Modus weiß auf Weiß.
+- Lange Namen, Beschreibungen und E-Mail-Adressen brechen um, statt Kacheln und Tabellen zu verbreitern. Portale mit mehreren hundert Kacheln brauchen beim Scrollen weniger Rechenzeit.
+- Struktur-Tabellen: gültiges HTML (Formulare standen zwischen Zeile und Zelle).
+
+### Sicherheit
+
+- **Aktuelle PHP-Pakete:** Für Laravel und weitere PHP-Pakete im Image vom 20.11.2026 sind inzwischen Schwachstellen bekannt. Diese Version enthält die aktuellen Fassungen (Laravel ab 13.49). Auch beim Selbstbauen kommen die Pakete jetzt mit jeder neuen Version frisch; bisher konnten sie bei einem Update aus dem Zwischenspeicher von Docker stammen.
+- **Keine persönlichen Angaben im Fehlerprotokoll:** Bei Datenbankfehlern standen die Werte der Abfrage im Protokoll und unter **Hilfe → Letzte Fehler**, zum Beispiel Namen und Passwort-Hashes. Beides ist behoben; auch ältere Einträge erscheinen dort ohne diese Werte. Wer Protokolle weitergibt, die vor dem Update entstanden sind, prüft sie vorher.
+- **Anmeldung mit Verzeichniskonto gilt höchstens 10 Stunden.** Bisher lief eine offene Sitzung weiter, auch wenn das Konto im Verzeichnis längst gesperrt war. Absenden und Speichern gehen eine Stunde länger, damit nichts verloren geht. Eigene Konten der Anwendung sind nicht betroffen.
+- **Rechte aus Verzeichnisgruppen:** Ist eine Gruppe mit vollständigem DN eingetragen, zählt nur noch genau dieser DN, nicht mehr eine andere Gruppe mit passendem Namen.
+- **Container mit weniger Rechten:** Die Container behalten nur die Rechte, die der Start braucht (`cap_drop`, `no-new-privileges` in `docker-compose.yml`). Datenbank, Schlüssel und auch ältere Sicherungen sind auf dem Host nicht mehr für alle lesbar.
+- **Testsystem:** Nach dem Einspielen enden alle Sitzungen. Bisher konnte eine offene Sitzung zu einem Konto der Produktion mit derselben Nummer werden. Der Demo-Modus aus der Compose-Datei gilt danach nicht mehr; bisher legte der nächste Neustart `admin/admin` über das Konto der Produktion.
+- **Bremse je Konto:** Alle Schreibweisen eines Benutzernamens (`FIRMA\name`, `name@firma.de`) zählen für dieselbe Sperre. Die Bremse je Adresse zählt Passwort und Code getrennt.
+- **Passwortwechsel gebremst:** Auch das bisherige Passwort auf **Mein Konto** lässt nach 5 Fehlversuchen 5 Minuten Pause.
+- Ein eingerichteter zweiter Faktor lässt sich nicht aus einer zweiten, früher geöffneten Sitzung ersetzen. Ändert sich das Passwort zwischen Passwort- und Code-Abfrage, beginnt die Anmeldung von vorn.
+- Ein unbekannter Benutzername braucht so viel Rechenzeit wie ein bekannter; die Antwortzeit verrät keine Namen mehr.
+- `X-Forwarded-Prefix` wird nicht mehr ausgewertet. `/uploads/` prüft den Dateityp an der Datei statt an der Adresse.
+- **Logo als SVG:** Dateien mit Skripten, Verweisen oder eingebetteten Inhalten werden abgelehnt. Bisher waren sie nur beim Anzeigen entschärft.
+
+### Dokumentation
+
+- **Installation, Update, Rückweg und Umstieg neu beschrieben** (`installation/`, deutsch und englisch), für Docker, Synology und QNAP. Berichtigt: Ein Neubau holte entgegen der Anleitung nicht immer aktuelle PHP-Pakete.
+- Testsystem: `docker-compose.test.yml` lädt ebenfalls das fertige Image; ein eigener Bau ist nicht mehr nötig.
+- Anleitungen: Der Schalter `LDAP_LOGGING` hatte keine Wirkung und ist aus den Texten entfernt. Bei Problemen mit dem Verzeichnis helfen „Verbindung testen“ und **Hilfe → Letzte Fehler**.
+- README: neuer Anfang mit Bild und einem Befehl zum Ausprobieren, dazu, wofür LinkHub nicht gedacht ist. Fremde Bestandteile stehen in `THIRD-PARTY-NOTICES.md`.
+- `SECURITY.md`: unterstützte Version, wöchentlicher Neubau, Prüfung des Images. **Rat: Protokolle aus der Zeit vor 26112001 einmal löschen**, sie können Teile von Verzeichnis-Passwörtern enthalten: `docker exec linkhub sh -c 'rm -f storage/logs/laravel*.log'`.
+- `CONTRIBUTING.md`: Fehler, Ideen und Fragen jederzeit als Issue (neue Vorlage für Fragen), Code von eingeladenen Mitwirkenden, dazu die Prüfungen auf GitHub.
+- Testsystem in Betrieb, Handbuch und Sicherheitsarchitektur neu beschrieben, einschließlich Notzugang; Grenzen der Hash-Kette benannt.
+- Vorlage für die Datenschutzhinweise: nennt Server-Protokolle, Cookies und den Passwort-Hash eigener Konten. **Wer die alte Vorlage übernommen hat, prüft den Abschnitt „Welche Daten verarbeitet werden“.**
+- README: `DEMO_MODE` ist ab Werk `false`. Der Befehl für das Laravel-Protokoll nannte eine Datei, die es nicht gibt.
 
 ## [26112001] — 2026-11-20
 

@@ -49,7 +49,7 @@ return [
         'description' => 'Beschreibung',
         'description_en' => 'Beschreibung (EN)',
         'url' => 'Link zur Applikation',
-        'manual_url' => 'Link zum Manual',
+        'manual_url' => 'Link zur Anleitung',
         'category_id' => 'Kategorie',
         'sort_order' => 'Reihenfolge',
         'area_id' => 'Bereich',
